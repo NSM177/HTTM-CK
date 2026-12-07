@@ -1,0 +1,73 @@
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ===== Môi trường ảo =====
+.venv/
+venv/
+env/
+.python-version
+
+# ===== Jupyter / Kaggle =====
+.ipynb_checkpoints/
+kaggle.json
+.kaggle/
+
+# ===== Secrets / cấu hình cá nhân =====
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# ===== IDE / OS =====
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ===== CodeGraph index (cục bộ, mỗi người tự `codegraph init`) =====
+.codegraph/
+
+# ===== Dữ liệu (lưu trên Kaggle Dataset, không commit) =====
+data_cache/
+datasets/
+*.bin
+*.arrow
+*.parquet
+# Lưu ý: splits/*.ids (danh sách ID truyện của từng split) phải được COMMIT để tái lập
+
+# ===== Artefact tokenizer: commit tokenizer.json (nhỏ, cần cho tái lập) =====
+artifacts/*
+!artifacts/tokenizer.json
+!artifacts/*.sha256
+
+# ===== Checkpoint và output huấn luyện =====
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+checkpoints/
+wandb/
+# Trong results/runs chỉ commit config, summary và metrics; bỏ phần còn lại
+results/runs/**
+!results/runs/**/
+!results/runs/**/config.resolved.yaml
+!results/runs/**/env.json
+!results/runs/**/summary.json
+!results/runs/**/metrics.jsonl
+
+# ===== Log tạm =====
+*.log
+logs/
+tmp/
