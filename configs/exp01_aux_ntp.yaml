@@ -1,0 +1,8 @@
+exp_id: exp01_aux_ntp
+moe:
+  balancing: aux
+  aux_alpha: 0.01
+  bias_gamma: 0.0
+mtp:
+  depth: 0
+  lambda_: 0.0

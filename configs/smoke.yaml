@@ -1,0 +1,52 @@
+exp_id: smoke
+
+model:
+  vocab_size: 1024
+  d_model: 64
+  n_layers: 2
+  n_heads: 4
+  max_seq_len: 64
+  rope_theta: 10000.0
+  tie_embeddings: false
+
+moe:
+  n_routed: 4
+  n_shared: 1
+  top_k: 2
+  expert_hidden: 128
+  dense_layers: []
+  balancing: aux
+  aux_alpha: 0.01
+  bias_gamma: 0.005
+
+mtp:
+  depth: 0
+  lambda_: 0.3
+  lambda_schedule: null
+
+train:
+  seed: 42
+  batch_size: 8
+  grad_accum: 2
+  lr: 0.001
+  min_lr_ratio: 0.1
+  warmup_steps: 10
+  max_steps: 50
+  weight_decay: 0.1
+  betas: [0.9, 0.95]
+  grad_clip: 1.0
+  amp_dtype: fp16
+  eval_every: 25
+  eval_batches: 4
+  log_every: 10
+  ckpt_every: 25
+  max_wallclock_min: 30
+  output_dir: runs
+
+data:
+  dataset_dir: data_cache/smoke
+  seq_len: 32
+  max_mtp_depth: 2
+  tokenizer_path: ""
+  train_tokens_hash: ""
+  num_workers: 0

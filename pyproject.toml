@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "minidsv3"
+version = "0.1.0"
+description = "Mini DeepSeek-V3: Reproducing Auxiliary-Loss-Free Load Balancing and Multi-Token Prediction"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.1.0",
+    "numpy>=1.24.0",
+    "pyyaml>=6.0",
+    "tokenizers>=0.15.0",
+    "datasets>=2.16.0",
+    "tqdm>=4.66.0",
+    "matplotlib>=3.8.0",
+    "pandas>=2.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

@@ -1,0 +1,8 @@
+exp_id: exp02_free_ntp
+moe:
+  balancing: loss_free
+  aux_alpha: 0.0001
+  bias_gamma: 0.001
+mtp:
+  depth: 0
+  lambda_: 0.0
