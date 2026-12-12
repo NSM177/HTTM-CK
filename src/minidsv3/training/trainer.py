@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import os
 import time
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,20 @@ from minidsv3.training.losses import compute_losses
 from minidsv3.training.optim import build_optimizer, build_scheduler
 from minidsv3.utils.gpu import get_gpu_memory_mb, reset_peak_memory
 from minidsv3.utils.logging import RunLogger
+
+
+def _fmt_duration(seconds: float) -> str:
+    """Format seconds as H:MM:SS for console progress lines."""
+    if not math.isfinite(seconds) or seconds < 0:
+        return "?"
+    seconds = int(round(seconds))
+    return f"{seconds // 3600}:{(seconds % 3600) // 60:02d}:{seconds % 60:02d}"
+
+
+def _progress(msg: str) -> None:
+    # Plain line-based output (no carriage returns) so it streams correctly in
+    # Kaggle/Jupyter subprocess logs and in saved notebook output.
+    print(msg, flush=True)
 
 
 class Trainer:
@@ -126,6 +141,21 @@ class Trainer:
         if max_steps_this_run is not None:
             target_step = min(target_step, self.step + int(max_steps_this_run))
 
+        start_step = self.step
+        session_tokens = 0
+        progress_every_s = float(getattr(self.cfg.train, "progress_every_s", 30.0))
+        last_progress_t = time.perf_counter()
+        loss_ema: float | None = None
+        # Optional label set by the launcher (e.g. the Kaggle notebook) to show which
+        # configuration this is out of the total, e.g. "thí nghiệm 2/4".
+        run_label = os.environ.get("MINIDSV3_RUN_LABEL", "").strip()
+        tag = f"[{run_label + ' | ' if run_label else ''}{self.cfg.exp_id} s{self.cfg.train.seed}]"
+        _progress(
+            f"{tag} {'resume' if start_step else 'start'} training: step {start_step} -> {target_step}"
+            f" | log every {self.cfg.train.log_every}, eval every {self.cfg.train.eval_every}"
+            f" | wallclock limit {_fmt_duration(max_wallclock_s) if max_wallclock_s > 0 else 'none'}"
+        )
+
         while self.step < target_step:
             step_t0 = time.perf_counter()
             self.optimizer.zero_grad(set_to_none=True)
@@ -190,7 +220,9 @@ class Trainer:
 
             self.step += 1
             self.tokens_seen += step_tokens
+            session_tokens += step_tokens
             train_loss_final = step_loss_main
+            loss_ema = step_loss_main if loss_ema is None else 0.98 * loss_ema + 0.02 * step_loss_main
             step_dt = max(1e-6, time.perf_counter() - step_t0)
             wallclock_s = time.perf_counter() - start_time
 
@@ -275,7 +307,47 @@ class Trainer:
             if record:
                 self.logger.log(self.step, record)
 
+                # Console progress line: step, %, losses, lr, throughput, memory, elapsed, ETA
+                steps_done = self.step - start_step
+                eta_s = (target_step - self.step) * (wallclock_s / max(1, steps_done))
+                loss_str = f"loss {step_loss_total:.4f} (main {step_loss_main:.4f}"
+                if step_mtp_losses:
+                    loss_str += ", mtp " + "/".join(f"{v:.3f}" for v in step_mtp_losses)
+                loss_str += f", aux {step_loss_aux:.2e})"
+                line = (
+                    f"{tag} step {self.step}/{target_step} ({100.0 * self.step / max(1, target_step):5.1f}%)"
+                    f" | {loss_str} | lr {record['lr']:.2e} | gnorm {grad_norm:.2f}"
+                    f" | {session_tokens / max(1e-6, wallclock_s) / 1000:.1f}k tok/s"
+                )
+                if lb["maxvio"]:
+                    line += f" | maxvio {sum(lb['maxvio']) / len(lb['maxvio']):.3f}"
+                if self.device.type == "cuda":
+                    line += f" | mem {record['mem_alloc_mb'] / 1024:.2f}GB"
+                line += f" | elapsed {_fmt_duration(wallclock_s)} | ETA {_fmt_duration(eta_s)}"
+                _progress(line)
+                if "val_loss" in record:
+                    accs = "/".join(f"{record[f'val_acc_{d}']:.3f}" for d in range(self.cfg.mtp.depth + 1))
+                    is_best = math.isclose(record["val_loss"], self.best_val_loss)
+                    _progress(
+                        f"{tag}   -> val_loss {record['val_loss']:.4f} | ppl {record['val_ppl']:.2f}"
+                        f" | acc(depth 0..{self.cfg.mtp.depth}) {accs}"
+                        f"{' | new best, saved best.pt' if is_best else ''}"
+                    )
+                last_progress_t = time.perf_counter()
+            elif progress_every_s > 0 and time.perf_counter() - last_progress_t >= progress_every_s:
+                # Short "step X/Y" line every progress_every_s seconds between full log lines
+                steps_done = self.step - start_step
+                eta_s = (target_step - self.step) * (wallclock_s / max(1, steps_done))
+                _progress(
+                    f"{tag} step {self.step}/{target_step} ({100.0 * self.step / max(1, target_step):5.1f}%)"
+                    f" | loss(ema) {loss_ema:.4f}"
+                    f" | {session_tokens / max(1e-6, wallclock_s) / 1000:.1f}k tok/s"
+                    f" | elapsed {_fmt_duration(wallclock_s)} | ETA {_fmt_duration(eta_s)}"
+                )
+                last_progress_t = time.perf_counter()
+
             if self.step % self.cfg.train.ckpt_every == 0:
+                _progress(f"{tag}   -> saving checkpoint last.pt @ step {self.step}")
                 save_checkpoint(
                     last_ckpt_path,
                     model=self.model,
@@ -293,6 +365,10 @@ class Trainer:
 
             if max_wallclock_s > 0 and wallclock_s >= max_wallclock_s:
                 stopped_early_wallclock = True
+                _progress(
+                    f"{tag} wallclock limit reached at step {self.step}/{target_step}:"
+                    " saving last.pt and stopping (resume in the next session)"
+                )
                 break
 
         # Always save final last.pt
@@ -312,6 +388,11 @@ class Trainer:
         )
         if not best_ckpt_path.exists():
             best_ckpt_path = last_ckpt_path
+        _progress(
+            f"{tag} {'stopped' if stopped_early_wallclock else 'finished'} at step {self.step}/{target_step}"
+            f" | session time {_fmt_duration(time.perf_counter() - start_time)}"
+            f" | best val_loss {self.best_val_loss:.4f}"
+        )
 
         total_wallclock_s = time.perf_counter() - start_time
         mem = get_gpu_memory_mb(self.device)

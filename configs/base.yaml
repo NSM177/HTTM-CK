@@ -39,6 +39,7 @@ train:
   eval_every: 500
   eval_batches: 50
   log_every: 50
+  progress_every_s: 30   # dòng "step X/Y" ngắn giữa các lần log (0 = tắt)
   ckpt_every: 1000
   max_wallclock_min: 510
   output_dir: runs

@@ -81,6 +81,7 @@ class TrainConfig:
     eval_every: int = 500
     eval_batches: int = 50
     log_every: int = 50
+    progress_every_s: float = 30.0  # console-only "step X/Y" line between log steps (0 = off)
     ckpt_every: int = 1000
     max_wallclock_min: float = 510.0
     output_dir: str = "runs"
