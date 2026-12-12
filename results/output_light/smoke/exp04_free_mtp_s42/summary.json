@@ -1,0 +1,26 @@
+{
+  "exp_id": "exp04_free_mtp",
+  "seed": 42,
+  "git_commit": "f48c56109512fff21be6606e6b448ba9dce0bc28",
+  "dataset_hash": "1992622746c1521cbc6c2b2c8236ca7db66dc8ca2d86f4f555bf5b81401ab2e0",
+  "tokenizer_sha256": "b19313035bbdca243bfb9c08a740266ee29f76ca06c8e27ba09dd04d3fa7c333",
+  "param_counts": {
+    "total": 21771008,
+    "main_total": 19409152,
+    "active_per_token": 9971968,
+    "mtp_train_only": 2361856
+  },
+  "total_steps": 300,
+  "total_tokens": 4915200,
+  "wallclock_s": 97.69,
+  "avg_tok_per_s": 50314.26,
+  "train_loss_final": 3.0350711345672607,
+  "val_loss_best": 2.949571123123169,
+  "val_ppl_best": 19.097761383347024,
+  "maxvio_batch_mean": 1.1005340576171876,
+  "maxvio_batch_last10pct": 0.08788859049479167,
+  "max_mem_alloc_mb": 6108.69,
+  "stopped_early_wallclock": false,
+  "best_ckpt_path": "/kaggle/working/smoke/exp04_free_mtp_s42/best.pt",
+  "last_ckpt_path": "/kaggle/working/smoke/exp04_free_mtp_s42/last.pt"
+}

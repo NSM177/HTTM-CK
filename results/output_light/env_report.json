@@ -1,0 +1,22 @@
+{
+  "python": "3.13.16",
+  "platform": "Linux-6.18.55+-x86_64-with-glibc2.39",
+  "cpu_count": 4,
+  "ram_gb": 33.7,
+  "disk_work_free_gb": 20.8,
+  "torch": "2.11.0+cu130",
+  "cuda_available": true,
+  "cuda_version": "13.0",
+  "bf16_supported": true,
+  "devices": [
+    {
+      "name": "Tesla T4",
+      "vram_gb": 15.6
+    },
+    {
+      "name": "Tesla T4",
+      "vram_gb": 15.6
+    }
+  ],
+  "git_commit": "f48c56109512fff21be6606e6b448ba9dce0bc28"
+}

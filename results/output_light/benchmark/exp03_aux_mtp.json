@@ -1,0 +1,22 @@
+{
+  "exp_id": "exp03_aux_mtp",
+  "device": "cuda",
+  "d_model": 256,
+  "n_layers": 4,
+  "n_routed": 8,
+  "top_k": 2,
+  "seq_len": 256,
+  "batch_size": 64,
+  "grad_accum": 1,
+  "mtp_depth": 2,
+  "balancing": "aux",
+  "param_counts": {
+    "total": 21771008,
+    "main_total": 19409152,
+    "active_per_token": 9971968,
+    "mtp_train_only": 2361856
+  },
+  "ms_per_step": 305.38,
+  "tok_per_s": 53651.88,
+  "max_mem_alloc_mb": 6100.99
+}

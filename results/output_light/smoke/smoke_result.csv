@@ -1,0 +1,5 @@
+exp,exit,loss_đầu,loss_cuối,val_loss,không_NaN,bias_đổi,KẾT QUẢ
+exp01_aux_ntp,0,9.08,3.039,2.951,True,,ĐẠT
+exp02_free_ntp,0,9.08,3.049,2.962,True,True,ĐẠT
+exp03_aux_mtp,0,9.027,3.028,2.945,True,,ĐẠT
+exp04_free_mtp,0,9.027,3.035,2.95,True,True,ĐẠT

@@ -1,0 +1,8 @@
+{
+  "gpu": "cuda",
+  "tokens_per_step": 16384,
+  "slowest_tok_per_s": 51169.83,
+  "target_hours_per_run": 2.5,
+  "suggested_max_steps": 23800,
+  "epochs_at_suggested": 6.19
+}

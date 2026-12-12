@@ -1,0 +1,26 @@
+{
+  "exp_id": "exp02_free_ntp",
+  "seed": 42,
+  "git_commit": "f48c56109512fff21be6606e6b448ba9dce0bc28",
+  "dataset_hash": "1992622746c1521cbc6c2b2c8236ca7db66dc8ca2d86f4f555bf5b81401ab2e0",
+  "tokenizer_sha256": "b19313035bbdca243bfb9c08a740266ee29f76ca06c8e27ba09dd04d3fa7c333",
+  "param_counts": {
+    "total": 19409152,
+    "main_total": 19409152,
+    "active_per_token": 9971968,
+    "mtp_train_only": 0
+  },
+  "total_steps": 10000,
+  "total_tokens": 163840000,
+  "wallclock_s": 1798.286,
+  "avg_tok_per_s": 91108.99,
+  "train_loss_final": 1.5837972164154053,
+  "val_loss_best": 1.6862707567214965,
+  "val_ppl_best": 5.3993077813879164,
+  "maxvio_batch_mean": 0.08138914794921875,
+  "maxvio_batch_last10pct": 0.04275146484375,
+  "max_mem_alloc_mb": 3849.33,
+  "stopped_early_wallclock": false,
+  "best_ckpt_path": "/kaggle/working/runs/exp02_free_ntp_s42/best.pt",
+  "last_ckpt_path": "/kaggle/working/runs/exp02_free_ntp_s42/last.pt"
+}

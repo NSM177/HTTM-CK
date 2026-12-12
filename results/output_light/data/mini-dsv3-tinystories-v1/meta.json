@@ -1,0 +1,84 @@
+{
+  "dataset": "csv",
+  "source": {
+    "source": "csv",
+    "train": {
+      "path": "/kaggle/input/datasets/thedevastator/tinystories-narrative-classification/train.csv",
+      "columns": [
+        "text"
+      ],
+      "text_column": "text",
+      "rows": 2119719,
+      "rows_empty_dropped": 230
+    },
+    "validation": {
+      "path": "/kaggle/input/datasets/thedevastator/tinystories-narrative-classification/validation.csv",
+      "columns": [
+        "text"
+      ],
+      "text_column": "text",
+      "rows": 21990,
+      "rows_empty_dropped": 0
+    }
+  },
+  "seed": 42,
+  "vocab_size": 8192,
+  "tokenizer_path": "/kaggle/working/data/mini-dsv3-tinystories-v1/tokenizer.json",
+  "tokenizer_sha256": "b19313035bbdca243bfb9c08a740266ee29f76ca06c8e27ba09dd04d3fa7c333",
+  "roundtrip_exact": "1000/1000",
+  "dedup_stats": {
+    "train": {
+      "total": 2119489,
+      "too_short": 0,
+      "duplicates": 320241,
+      "excluded": 6601,
+      "kept": 1792647
+    },
+    "test": {
+      "total": 21990,
+      "too_short": 0,
+      "duplicates": 0,
+      "excluded": 0,
+      "kept": 21990
+    }
+  },
+  "split_summary": {
+    "train": {
+      "num_stories": 300000,
+      "avg_chars": 886.36,
+      "min_chars": 40,
+      "max_chars": 4427
+    },
+    "val": {
+      "num_stories": 10000,
+      "avg_chars": 880.15,
+      "min_chars": 237,
+      "max_chars": 4041
+    },
+    "test": {
+      "num_stories": 21990,
+      "avg_chars": 867.78,
+      "min_chars": 61,
+      "max_chars": 4251
+    }
+  },
+  "split_id_hashes": {
+    "train": "ff14487d937e3fe027e75a28a25832fe69eb49959ef05bcf7df95808cfdf9ecc",
+    "val": "a4f0c34a67c824654b9b0760692085daec9afebe5cc2ea2e6113f4579684d1cd",
+    "test": "c5d2c5afccd0dfc119d1b19ae9525dd78e20fe25f718816f7c28ed18a5158ae3"
+  },
+  "binaries": {
+    "train": {
+      "num_tokens": 63004791,
+      "sha256": "1992622746c1521cbc6c2b2c8236ca7db66dc8ca2d86f4f555bf5b81401ab2e0"
+    },
+    "val": {
+      "num_tokens": 2085142,
+      "sha256": "c76d15ce5a57214ac2c123e8cd7597a4e4fdc101e87db014404892647c61bdce"
+    },
+    "test": {
+      "num_tokens": 4505951,
+      "sha256": "e32aff9c6c9df4aca2d3a69129553381cc2bcac1588352d169a7b0fa5a101968"
+    }
+  }
+}

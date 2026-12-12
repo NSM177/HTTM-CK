@@ -1,0 +1,7 @@
+,train_loss_final,train_loss_final,train_loss_final,val_loss_best,val_loss_best,val_loss_best,val_ppl_best,val_ppl_best,val_ppl_best,test_loss,test_loss,test_loss,test_ppl,test_ppl,test_ppl,maxvio_batch_mean,maxvio_batch_mean,maxvio_batch_mean,maxvio_batch_last10pct,maxvio_batch_last10pct,maxvio_batch_last10pct,avg_tok_per_s,avg_tok_per_s,avg_tok_per_s,max_mem_alloc_mb,max_mem_alloc_mb,max_mem_alloc_mb
+,mean,std,count,mean,std,count,mean,std,count,mean,std,count,mean,std,count,mean,std,count,mean,std,count,mean,std,count,mean,std,count
+exp_id,,,,,,,,,,,,,,,,,,,,,,,,,,,
+exp01_aux_ntp,1.5769143104553223,,1,1.6805790281295776,,1,5.368663678598273,,1,1.6862746152638861,,1,5.399328614886059,,1,0.07381814575195313,,1,0.04898052978515625,,1,91138.24,,1,3846.75,,1
+exp02_free_ntp,1.5837972164154053,,1,1.6862707567214965,,1,5.3993077813879164,,1,1.6902214056402098,,1,5.420680741568846,,1,0.08138914794921875,,1,0.04275146484375,,1,91108.99,,1,3849.33,,1
+exp03_aux_mtp,1.5673644542694092,,1,1.6670781064033509,,1,5.29666886225641,,1,1.6730769685598728,,1,5.32853834338986,,1,0.07809747924804687,,1,0.05147320556640625,,1,52251.05,,1,6110.17,,1
+exp04_free_mtp,1.5710456371307373,,1,1.6695941376686096,,1,5.310012225836462,,1,1.6735961696423087,,1,5.331305644596275,,1,0.08415857543945313,,1,0.03938714599609375,,1,52197.46,,1,6109.83,,1

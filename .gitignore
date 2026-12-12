@@ -71,3 +71,6 @@ results/runs/**
 *.log
 logs/
 tmp/
+
+# ===== Kaggle editor artifact =====
+.virtual_documents/
