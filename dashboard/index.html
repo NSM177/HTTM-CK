@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#111827">
+    <title>Mini DeepSeek-V3 · Experiment Studio</title>
+    <link rel="stylesheet" href="./styles.css">
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-layout">
+      <aside class="sidebar">
+        <a class="brand" href="#overview" aria-label="Mini DeepSeek-V3 dashboard">
+          <span class="brand-mark">M</span>
+          <span>
+            <strong>Mini DSV3</strong>
+            <small>Experiment studio</small>
+          </span>
+        </a>
+
+        <div class="sidebar-label">WORKSPACE</div>
+        <nav class="side-nav" aria-label="Điều hướng">
+          <a class="nav-link active" href="#overview"><span class="nav-icon">◫</span>Tổng quan</a>
+          <a class="nav-link" href="#comparison"><span class="nav-icon">⌁</span>So sánh</a>
+          <a class="nav-link" href="#routing"><span class="nav-icon">▦</span>Router & experts</a>
+          <a class="nav-link" href="#data"><span class="nav-icon">◉</span>Dữ liệu & cấu hình</a>
+        </nav>
+
+        <div class="sidebar-divider"></div>
+        <div class="sidebar-label">BỘ LỌC THÍ NGHIỆM</div>
+
+        <label class="field-label" for="balancingFilter">Cân bằng tải</label>
+        <select id="balancingFilter" class="select-control">
+          <option value="all">Tất cả phương pháp</option>
+          <option value="aux">Auxiliary loss</option>
+          <option value="loss_free">Loss-free bias</option>
+        </select>
+
+        <label class="field-label" for="mtpFilter">Dự đoán token</label>
+        <select id="mtpFilter" class="select-control">
+          <option value="all">NTP và MTP</option>
+          <option value="ntp">NTP · depth 0</option>
+          <option value="mtp">MTP · depth 2</option>
+        </select>
+
+        <div class="field-label run-selector-label">
+          <span>Run đang so sánh</span>
+          <button id="selectAll" class="text-button" type="button">Tất cả</button>
+        </div>
+        <div id="runSelectors" class="run-selectors" aria-label="Chọn run"></div>
+
+        <div class="sidebar-divider"></div>
+        <label class="field-label" for="metricSelect">Chỉ số chất lượng</label>
+        <select id="metricSelect" class="select-control">
+          <option value="test_loss">Test loss</option>
+          <option value="test_ppl">Test perplexity</option>
+          <option value="test_accuracy">Độ chính xác token kế tiếp</option>
+        </select>
+
+        <div class="field-label budget-label">
+          <span>Ngân sách train</span>
+          <output id="budgetOutput" for="budgetRange">163,84M token</output>
+        </div>
+        <input id="budgetRange" class="range-control" type="range" min="1" max="20" value="20" step="1">
+        <div class="range-hints"><span>8,19M</span><span>163,84M</span></div>
+        <p class="sidebar-help">Kéo để xem validation loss tại các mốc train đã ghi log.</p>
+
+        <div class="sidebar-bottom">
+          <span class="live-dot"></span>
+          <span><strong>Dữ liệu cục bộ</strong><small id="dataStatus">Đang tải kết quả…</small></span>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <div class="breadcrumb">Workspace <span>/</span> Results explorer</div>
+          <div class="topbar-right">
+            <span class="source-badge"><span class="live-dot"></span> RUNS ĐÃ HOÀN TẤT</span>
+            <button id="resetControls" class="button button-quiet" type="button">Đặt lại bộ lọc</button>
+          </div>
+        </header>
+
+        <div id="loadError" class="load-error" role="alert" hidden></div>
+
+        <section id="overview" class="hero-section">
+          <div class="hero-copy">
+            <div class="eyebrow"><span class="eyebrow-mark">✳</span> MINI DEEPSEEK-V3 · RESULTS LAB</div>
+            <h1>Bốn thí nghiệm.<br><span>Hai thay đổi.</span> Kết quả rõ ràng.</h1>
+            <p>Khám phá cách cân bằng tải MoE và Multi-Token Prediction ảnh hưởng đến chất lượng, tốc độ và bộ nhớ — dựa trên log thực của dự án.</p>
+            <div class="hero-chips">
+              <span>8 routed experts</span><span>Top-2 routing</span><span>Seed 42</span><span>10.000 steps / run</span>
+            </div>
+          </div>
+          <div class="hero-visual" aria-hidden="true">
+            <div class="orbit orbit-one"></div>
+            <div class="orbit orbit-two"></div>
+            <div class="orbit-core"><span>MoE</span><small>TOP 2</small></div>
+            <span class="orbit-node node-a">E1</span><span class="orbit-node node-b">E3</span>
+            <span class="orbit-node node-c">E6</span><span class="orbit-node node-d">E8</span>
+            <div class="hero-visual-caption">1 token <span>→</span> 2 experts</div>
+          </div>
+        </section>
+
+        <div class="data-truth-note">
+          <span class="note-icon">i</span>
+          <span><strong>Đang khám phá kết quả đã lưu.</strong> Bộ lọc và ngân sách chỉ thay đổi dữ liệu/biểu đồ đang xem; dashboard không chạy lại mô hình và không giả lập kết quả mới.</span>
+          <span id="runCountBadge" class="note-count">— runs</span>
+        </div>
+
+        <section class="kpi-grid" aria-label="Tóm tắt kết quả">
+          <article class="kpi-card kpi-featured">
+            <div class="kpi-heading"><span>KẾT QUẢ TEST TỐT NHẤT</span><span class="kpi-icon purple">✦</span></div>
+            <div id="bestMetricValue" class="kpi-value">—</div>
+            <div id="bestMetricLabel" class="kpi-foot">Chưa có dữ liệu</div>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-heading"><span>RUN ĐANG CHỌN</span><span class="kpi-icon blue">◫</span></div>
+            <div id="selectedRunsValue" class="kpi-value">—</div>
+            <div class="kpi-foot">trong 4 thí nghiệm đã lưu</div>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-heading"><span>VALIDATION TẠI NGÂN SÁCH</span><span class="kpi-icon teal">↘</span></div>
+            <div id="budgetMetricValue" class="kpi-value">—</div>
+            <div id="budgetMetricLabel" class="kpi-foot">Chưa có run phù hợp</div>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-heading"><span>THROUGHPUT TRUNG BÌNH</span><span class="kpi-icon orange">ϟ</span></div>
+            <div id="throughputValue" class="kpi-value">—</div>
+            <div class="kpi-foot">token / giây · theo run đang chọn</div>
+          </article>
+        </section>
+
+        <section id="comparison" class="section-block">
+          <div class="section-heading">
+            <div><div class="section-kicker">01 / MODEL QUALITY</div><h2>Chất lượng trên tập test</h2></div>
+            <div class="section-heading-aside">Metric thay đổi theo lựa chọn bên trái</div>
+          </div>
+          <div class="content-grid quality-grid">
+            <article class="panel chart-panel">
+              <div class="panel-heading">
+                <div><h3 id="qualityChartTitle">So sánh test loss</h3><p id="qualityChartSubtitle">Chênh lệch tương đối so với run tốt nhất</p></div>
+                <span class="panel-tag">LOWER IS BETTER</span>
+              </div>
+              <div id="qualityChart" class="chart-container" role="img" aria-label="Biểu đồ so sánh chất lượng"></div>
+              <div id="qualityLegend" class="chart-legend"></div>
+            </article>
+            <article class="panel insight-panel">
+              <div class="insight-top"><span class="insight-icon">✳</span><span class="panel-tag">INSIGHT TỰ ĐỘNG</span></div>
+              <h3 id="insightTitle">Đang phân tích…</h3>
+              <p id="insightBody">Chọn các thí nghiệm để xem so sánh.</p>
+              <div class="insight-divider"></div>
+              <div class="best-run-row"><span class="best-run-label">RUN ĐANG FOCUS</span><strong id="focusRunName">—</strong></div>
+              <div class="focus-config">
+                <div><span>Balancing</span><strong id="focusBalancing">—</strong></div>
+                <div><span>MTP depth</span><strong id="focusMtp">—</strong></div>
+                <div><span>Test PPL</span><strong id="focusPpl">—</strong></div>
+              </div>
+              <label class="field-label focus-label" for="focusSelect">Đổi run focus</label>
+              <select id="focusSelect" class="select-control"></select>
+            </article>
+          </div>
+        </section>
+
+        <section class="section-block">
+          <div class="section-heading">
+            <div><div class="section-kicker">02 / TRAINING DYNAMICS</div><h2>Đường học thay đổi thế nào?</h2></div>
+            <div class="segmented-control" role="group" aria-label="Trục thời gian">
+              <button id="axisTokens" class="segment active" type="button">Theo token</button>
+              <button id="axisTime" class="segment" type="button">Theo thời gian</button>
+            </div>
+          </div>
+          <article class="panel chart-panel large-chart-panel">
+            <div class="panel-heading">
+              <div><h3>Validation loss trong quá trình train</h3><p id="curveDescription">So sánh các run đang chọn tại ngân sách token hiện tại.</p></div>
+              <span class="panel-tag">LOWER IS BETTER</span>
+            </div>
+            <div id="trainingChart" class="chart-container training-chart" role="img" aria-label="Validation loss theo tiến trình training"></div>
+            <div id="trainingLegend" class="chart-legend"></div>
+          </article>
+        </section>
+
+        <section class="section-block">
+          <div class="section-heading">
+            <div><div class="section-kicker">03 / CONTROLLED COMPARISON</div><h2>Tác động của từng thay đổi</h2></div>
+            <div class="section-heading-aside">So sánh theo cặp · giữ nguyên yếu tố còn lại</div>
+          </div>
+          <div id="effectCards" class="effect-grid"></div>
+        </section>
+
+        <section id="routing" class="section-block">
+          <div class="section-heading">
+            <div><div class="section-kicker">04 / MOE ROUTING</div><h2>Router phân tải ra sao?</h2></div>
+            <div class="section-heading-aside">Tập test · 4 lớp × 8 routed experts</div>
+          </div>
+          <div class="content-grid routing-grid">
+            <article class="panel heatmap-panel">
+              <div class="panel-heading">
+                <div><h3 id="heatmapTitle">Tỷ lệ tải theo lớp/expert</h3><p>Mỗi hàng cộng xấp xỉ 100% · lý tưởng ≈ 12,5% / expert</p></div>
+                <span class="panel-tag">TEST ROUTING</span>
+              </div>
+              <div id="heatmap" class="heatmap-wrap" role="img" aria-label="Heatmap phân bổ tải expert"></div>
+              <div class="heatmap-scale"><span>Ít tải</span><div class="scale-gradient"></div><span>Nhiều tải</span><span id="heatmapRange" class="scale-range">—</span></div>
+            </article>
+            <article class="panel routing-explainer">
+              <div class="panel-tag">CÁCH ĐỌC</div>
+              <h3 id="routingInsightTitle">Chọn một run để khám phá</h3>
+              <p id="routingInsightBody">Mỗi token được gửi đến hai routed experts. Heatmap cho biết tỷ lệ assignment của từng expert ở mỗi lớp.</p>
+              <div class="metric-definition"><span class="definition-symbol">↗</span><span><strong>MaxVio</strong><small>0 = cân bằng hoàn hảo. 0,05 nghĩa là expert đông nhất nhận tải khoảng 1,05× trung bình.</small></span></div>
+              <div class="metric-definition"><span class="definition-symbol mint">◎</span><span><strong>Load-free bias</strong><small>Bias được cập nhật theo tải batch; bias ảnh hưởng chọn expert, không thay trọng số kết hợp.</small></span></div>
+              <div class="routing-stats">
+                <div><span>MaxVio trung bình</span><strong id="routingMaxvio">—</strong></div>
+                <div><span>MaxVio 10% cuối</span><strong id="routingTailMaxvio">—</strong></div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section class="section-block">
+          <div class="section-heading">
+            <div><div class="section-kicker">05 / RUN LEDGER</div><h2>Bảng kết quả chi tiết</h2></div>
+            <div class="section-heading-aside">Số liệu test lấy từ checkpoint tốt nhất</div>
+          </div>
+          <article class="panel table-panel">
+            <div class="table-toolbar">
+              <div><strong>Experiment results</strong><span id="tableCount">0 runs</span></div>
+              <span class="table-source">Nguồn: summary.csv + eval_test.json</span>
+            </div>
+            <div class="table-scroll">
+              <table>
+                <thead><tr>
+                  <th>Experiment</th><th>Balancing</th><th>MTP</th><th>Test loss</th><th>Test PPL</th><th>Tok/s</th><th>Thời gian</th><th>VRAM</th><th>Test MaxVio</th>
+                </tr></thead>
+                <tbody id="resultsTable"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <section id="data" class="section-block">
+          <div class="section-heading">
+            <div><div class="section-kicker">06 / EXPERIMENT CONTEXT</div><h2>Dữ liệu và cấu hình</h2></div>
+            <div class="section-heading-aside">Giữ bối cảnh để so sánh công bằng</div>
+          </div>
+          <div class="context-grid">
+            <article class="panel context-card">
+              <div class="context-icon dataset-icon">▤</div><h3>Tập dữ liệu</h3>
+              <div class="context-primary" id="datasetName">Đang tải…</div>
+              <div class="context-stats">
+                <div><span>Train</span><strong id="trainStories">—</strong></div>
+                <div><span>Validation</span><strong id="valStories">—</strong></div>
+                <div><span>Test</span><strong id="testStories">—</strong></div>
+                <div><span>Train tokens</span><strong id="trainTokens">—</strong></div>
+              </div>
+              <p class="context-footnote">Cùng data hash, tokenizer BPE 8.192 và seed 42 cho cả bốn run.</p>
+            </article>
+            <article class="panel context-card">
+              <div class="context-icon hardware-icon">⌘</div><h3>Môi trường chạy</h3>
+              <div class="context-primary" id="gpuName">Đang tải…</div>
+              <div class="context-stats">
+                <div><span>GPU hiển thị</span><strong id="gpuCount">—</strong></div>
+                <div><span>VRAM / GPU</span><strong id="gpuMemory">—</strong></div>
+                <div><span>RAM</span><strong id="ramValue">—</strong></div>
+                <div><span>PyTorch</span><strong id="torchVersion">—</strong></div>
+              </div>
+              <p class="context-footnote">Training dùng cùng batch 64, seq_len 256 và 10.000 optimizer steps.</p>
+            </article>
+            <article class="panel context-card change-card">
+              <div class="context-icon change-icon">↔</div><h3>Khi đổi lựa chọn, điều gì đổi?</h3>
+              <ul>
+                <li><strong>Run / bộ lọc:</strong> KPI, bảng, đường cong, heatmap và các so sánh theo cặp.</li>
+                <li><strong>Metric:</strong> thứ hạng, biểu đồ chất lượng và phần insight.</li>
+                <li><strong>Ngân sách:</strong> đường validation bị cắt tại mốc đã chọn; xem model học sớm hay muộn.</li>
+                <li><strong>Run focus:</strong> cấu hình và heatmap routing của run đó.</li>
+              </ul>
+              <p class="context-footnote warning-footnote">Không chỉnh hyperparameter để bịa dự đoán. Muốn có kết quả mới, cần chạy training thật bằng scripts/train.py.</p>
+            </article>
+          </div>
+        </section>
+
+        <footer class="page-footer">
+          <span>Mini DeepSeek-V3 · Experiment Studio</span>
+          <span>Local data · Không gửi dữ liệu ra ngoài</span>
+        </footer>
+      </main>
+    </div>
+  </body>
+</html>

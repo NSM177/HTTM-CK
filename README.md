@@ -61,3 +61,20 @@ pytest
 | `exp02_free_ntp` | `loss_free` | `1e-4` | `1e-3` | `0` | `0.0` |
 | `exp03_aux_mtp` | `aux` | `0.01` | `0.0` | `2` | `0.3` |
 | `exp04_free_mtp` | `loss_free` | `1e-4` | `1e-3` | `2` | `0.3` |
+
+## Dashboard kết quả tương tác
+
+Mở dashboard từ thư mục gốc repository:
+
+```bash
+python -m http.server 8000
+```
+
+Sau đó truy cập <http://localhost:8000/dashboard/>. Dashboard đọc các run đã lưu trong `results/output_light/`; không cần cài thêm package hoặc kết nối dịch vụ bên ngoài.
+
+- Chọn/bỏ chọn experiment, lọc theo phương pháp cân bằng tải hoặc NTP/MTP để cập nhật KPI, biểu đồ và bảng.
+- Đổi metric giữa test loss, perplexity và next-token accuracy.
+- Kéo ngân sách token để xem validation loss tại các mốc đã ghi log; đổi trục để so theo thời gian hoặc số token.
+- Chọn run focus để xem cấu hình và heatmap expert tương ứng.
+
+Các tương tác chỉ lọc và trình bày dữ liệu đã có, không thay đổi cấu hình hoặc tự chạy lại training. Muốn tạo kết quả mới, hãy chạy pipeline bằng `scripts/train.py`, đánh giá checkpoint bằng `scripts/evaluate.py`, rồi cập nhật kết quả đã tổng hợp.
