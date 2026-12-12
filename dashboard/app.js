@@ -42,6 +42,7 @@ const state = {
   meta: null,
   environment: null
 };
+let modelCatalog = [];
 
 const $ = (id) => document.getElementById(id);
 const numberFormat = new Intl.NumberFormat("vi-VN");
@@ -509,6 +510,257 @@ function renderAll() {
   $("budgetOutput").textContent = `${compactFormat.format(getBudgetTokens() / 1e6)}M token`;
 }
 
+function updateSelectedModelMeta() {
+  const selected = modelCatalog.find((model) => model.id === $("modelSelect").value);
+  if (!selected) {
+    $("selectedModelMeta").textContent = "Không tìm thấy checkpoint phù hợp trong thư mục model/.";
+    return;
+  }
+  const ppl = numberValue(selected.test_ppl);
+  const mode = selected.mtp_depth ? "MTP depth 2 · inference dùng NTP head" : "NTP · inference";
+  $("selectedModelMeta").textContent = `${mode}${ppl === null ? "" : ` · Test PPL ${ppl.toFixed(3)}`} · checkpoint best.pt`;
+}
+
+async function loadModelCatalog() {
+  const status = $("modelApiStatus");
+  try {
+    const [healthResponse, modelsResponse] = await Promise.all([
+      fetch("/api/health"),
+      fetch("/api/models")
+    ]);
+    if (!healthResponse.ok || !modelsResponse.ok) {
+      throw new Error("Không kết nối được API model. Hãy khởi động dashboard bằng scripts/serve_dashboard.py.");
+    }
+    const health = await healthResponse.json();
+    const payload = await modelsResponse.json();
+    modelCatalog = payload.models || [];
+    const available = modelCatalog.filter((model) => model.available);
+    if (!health.ok || !available.length) {
+      throw new Error("API hoạt động nhưng chưa tìm thấy checkpoint hoặc tokenizer.");
+    }
+    const select = $("modelSelect");
+    select.innerHTML = modelCatalog.map((model) =>
+      `<option value="${model.id}" ${model.available ? "" : "disabled"}>${model.label}${model.available ? "" : " · thiếu checkpoint"}</option>`
+    ).join("");
+    select.value = available.some((model) => model.id === "exp03_aux_mtp")
+      ? "exp03_aux_mtp"
+      : available[0].id;
+    status.classList.add("ready");
+    status.classList.remove("offline");
+    status.innerHTML = `<i></i>${health.device === "cuda" ? "GPU local" : "CPU local"} · ${available.length} model`;
+    updateSelectedModelMeta();
+  } catch (error) {
+    status.classList.add("offline");
+    status.classList.remove("ready");
+    status.innerHTML = "<i></i>API chưa sẵn sàng";
+    $("selectedModelMeta").textContent = "Hãy chạy scripts/serve_dashboard.py để bật model inference local.";
+  }
+}
+
+function getGenerationOptions() {
+  return {
+    max_new_tokens: Number($("maxTokensSelect").value),
+    temperature: Number($("temperatureRange").value),
+    top_k: Number($("topKSelect").value),
+    seed: Number($("seedInput").value)
+  };
+}
+
+async function postGeneration(path, payload) {
+  const response = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
+  return result;
+}
+
+function setGenerationRunning(mode) {
+  const generateButton = $("generateButton");
+  const compareButton = $("compareButton");
+  generateButton.disabled = Boolean(mode);
+  compareButton.disabled = Boolean(mode);
+  generateButton.innerHTML = mode === "generate"
+    ? "<span>◌</span> Đang chạy…"
+    : "<span>✦</span> Chạy 1 model";
+  compareButton.innerHTML = mode === "compare"
+    ? "<span>◌</span> Đang chạy 4 model…"
+    : "<span>⇄</span> So sánh cả 4";
+}
+
+function formatBenchmarkValue(value, digits = 2) {
+  return Number.isFinite(value) ? value.toFixed(digits) : "—";
+}
+
+function appendComparisonMetric(container, label, value) {
+  const item = document.createElement("div");
+  const labelNode = document.createElement("span");
+  const valueNode = document.createElement("strong");
+  labelNode.textContent = label;
+  valueNode.textContent = value;
+  item.append(labelNode, valueNode);
+  container.append(item);
+}
+
+function renderComparison(result, options) {
+  const results = result.results;
+  if (!Array.isArray(results) || results.length !== 4) {
+    throw new Error("API không trả đủ kết quả của 4 model.");
+  }
+
+  const summary = $("comparisonSummary");
+  summary.replaceChildren();
+  const summaryItems = [
+    ["TỔNG THỜI GIAN", `${formatBenchmarkValue(result.total_seconds)} giây`],
+    ["THIẾT BỊ", results[0].device_name || results[0].device],
+    ["CÙNG SEED", String(result.seed)],
+    ["DECODING", `${options.max_new_tokens} token · T=${options.temperature} · Top-K=${options.top_k}`]
+  ];
+  summaryItems.forEach(([label, value]) => {
+    const item = document.createElement("span");
+    item.append(`${label} `);
+    const strong = document.createElement("strong");
+    strong.textContent = value;
+    item.append(strong);
+    summary.append(item);
+  });
+
+  const cards = $("comparisonCards");
+  cards.replaceChildren();
+  results.forEach((model) => {
+    const card = document.createElement("article");
+    card.className = "compare-output-card";
+
+    const heading = document.createElement("div");
+    heading.className = "compare-output-heading";
+    const name = document.createElement("strong");
+    name.textContent = model.model_label;
+    const family = document.createElement("span");
+    family.textContent = model.model_id.includes("_mtp") ? "MTP · NTP INFERENCE" : "NTP";
+    heading.append(name, family);
+
+    const metrics = document.createElement("div");
+    metrics.className = "compare-output-metrics";
+    appendComparisonMetric(metrics, "TOKEN SINH", String(model.generated_tokens));
+    appendComparisonMetric(metrics, "INFERENCE", `${formatBenchmarkValue(model.elapsed_seconds)} giây`);
+    appendComparisonMetric(metrics, "TỐC ĐỘ", `${formatBenchmarkValue(model.tokens_per_second, 1)} tok/s`);
+    appendComparisonMetric(metrics, "NẠP MODEL", `${formatBenchmarkValue(model.load_seconds)} giây`);
+    appendComparisonMetric(metrics, "CPU", `${formatBenchmarkValue(model.cpu_seconds)} giây · ${formatBenchmarkValue(model.cpu_cores_estimate, 2)} core`);
+    appendComparisonMetric(metrics, "TEST PPL*", formatBenchmarkValue(model.test_ppl, 3));
+    appendComparisonMetric(metrics, "GPU PEAK", model.gpu_peak_mb === null
+      ? "Không dùng GPU"
+      : `${formatBenchmarkValue(model.gpu_peak_mb, 0)} MB`);
+
+    const text = document.createElement("p");
+    text.className = "compare-output-text";
+    text.textContent = model.text || "(Model dừng ở EOS và không sinh thêm token.)";
+    card.append(heading, metrics, text);
+    cards.append(card);
+  });
+
+  const note = document.createElement("p");
+  note.className = "comparison-footnote";
+  note.textContent = "* Test PPL lấy từ đánh giá offline của checkpoint, không đo chất lượng đoạn vừa sinh. Thời gian inference tách riêng thời gian nạp checkpoint; model chạy tuần tự để giảm tải bộ nhớ.";
+  summary.append(note);
+  $("comparisonResult").hidden = false;
+  $("generationResult").hidden = true;
+  $("generationMetrics").hidden = true;
+}
+
+async function generateText() {
+  const prompt = $("promptInput").value;
+  if (!prompt.trim()) {
+    $("generationError").textContent = "Nhập prompt trước khi sinh văn bản.";
+    $("generationError").hidden = false;
+    $("promptInput").focus();
+    return;
+  }
+
+  const badge = $("generationBadge");
+  const errorBox = $("generationError");
+  const options = getGenerationOptions();
+  setGenerationRunning("generate");
+  badge.textContent = "ĐANG CHẠY";
+  badge.className = "output-badge running";
+  errorBox.hidden = true;
+  $("generationPlaceholder").hidden = true;
+  $("comparisonResult").hidden = true;
+  $("generationResult").hidden = true;
+  $("generationMetrics").hidden = true;
+
+  try {
+    const result = await postGeneration("/api/generate", {
+      model_id: $("modelSelect").value,
+      prompt,
+      ...options
+    });
+
+    $("generatedText").textContent = result.text || "(Model dừng ở EOS và không sinh thêm token.)";
+    $("generationResult").hidden = false;
+    $("truncationNote").hidden = !result.context_truncated;
+    $("outputModel").textContent = result.model_label;
+    $("outputTokens").textContent = String(result.generated_tokens);
+    $("outputTime").textContent = `${result.elapsed_seconds.toFixed(2)} giây`;
+    $("outputSpeed").textContent = `${formatBenchmarkValue(result.tokens_per_second, 1)} tok/s`;
+    $("outputCpu").textContent = `${formatBenchmarkValue(result.cpu_cores_estimate, 2)} core · ${formatBenchmarkValue(result.cpu_seconds)} giây`;
+    $("outputPpl").textContent = formatBenchmarkValue(result.test_ppl, 3);
+    $("outputDevice").textContent = result.device_name || result.device;
+    $("outputGpu").textContent = result.gpu_peak_mb === null
+      ? "Không dùng GPU"
+      : `${formatBenchmarkValue(result.gpu_peak_mb, 0)} MB`;
+    $("generationMetrics").hidden = false;
+    badge.textContent = "HOÀN TẤT";
+    badge.className = "output-badge done";
+  } catch (error) {
+    badge.textContent = "CÓ LỖI";
+    badge.className = "output-badge";
+    errorBox.textContent = error.message || "Không sinh được văn bản.";
+    errorBox.hidden = false;
+    $("generationPlaceholder").hidden = false;
+  } finally {
+    setGenerationRunning(null);
+  }
+}
+
+async function compareModels() {
+  const prompt = $("promptInput").value;
+  if (!prompt.trim()) {
+    $("generationError").textContent = "Nhập prompt trước khi so sánh.";
+    $("generationError").hidden = false;
+    $("promptInput").focus();
+    return;
+  }
+
+  const badge = $("generationBadge");
+  const errorBox = $("generationError");
+  const options = getGenerationOptions();
+  setGenerationRunning("compare");
+  badge.textContent = "ĐANG SO SÁNH";
+  badge.className = "output-badge running";
+  errorBox.hidden = true;
+  $("generationPlaceholder").hidden = true;
+  $("comparisonResult").hidden = true;
+  $("generationResult").hidden = true;
+  $("generationMetrics").hidden = true;
+
+  try {
+    const result = await postGeneration("/api/compare", { prompt, ...options });
+    renderComparison(result, options);
+    badge.textContent = "ĐÃ SO SÁNH 4 MODEL";
+    badge.className = "output-badge done";
+  } catch (error) {
+    badge.textContent = "CÓ LỖI";
+    badge.className = "output-badge";
+    errorBox.textContent = error.message || "Không so sánh được các model.";
+    errorBox.hidden = false;
+    $("generationPlaceholder").hidden = false;
+  } finally {
+    setGenerationRunning(null);
+  }
+}
+
 function setBudgetFromRange() {
   const value = Number($("budgetRange").value);
   state.budgetStep = Math.max(1, Math.min(MAX_BUDGET_STEPS, value));
@@ -564,6 +816,19 @@ function setupControls() {
     $("axisTokens").classList.add("active");
     $("axisTime").classList.remove("active");
     renderAll();
+  });
+  $("modelSelect").addEventListener("change", updateSelectedModelMeta);
+  $("generateButton").addEventListener("click", generateText);
+  $("compareButton").addEventListener("click", compareModels);
+  $("temperatureRange").addEventListener("input", (event) => {
+    $("temperatureValue").textContent = Number(event.target.value).toFixed(1);
+  });
+  document.querySelectorAll(".prompt-chip").forEach((button) => {
+    button.addEventListener("click", () => {
+      $("promptInput").value = button.dataset.prompt || "";
+      $("promptInput").focus();
+      $("generationError").hidden = true;
+    });
   });
 }
 
@@ -626,3 +891,4 @@ async function loadDashboard() {
 
 setupControls();
 loadDashboard();
+loadModelCatalog();

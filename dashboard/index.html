@@ -24,6 +24,7 @@
           <a class="nav-link active" href="#overview"><span class="nav-icon">◫</span>Tổng quan</a>
           <a class="nav-link" href="#comparison"><span class="nav-icon">⌁</span>So sánh</a>
           <a class="nav-link" href="#routing"><span class="nav-icon">▦</span>Router & experts</a>
+          <a class="nav-link" href="#playground"><span class="nav-icon">✦</span>Model playground</a>
           <a class="nav-link" href="#data"><span class="nav-icon">◉</span>Dữ liệu & cấu hình</a>
         </nav>
 
@@ -237,9 +238,82 @@
           </article>
         </section>
 
+        <section id="playground" class="section-block playground-section">
+          <div class="section-heading">
+            <div><div class="section-kicker">06 / LIVE MODEL INFERENCE</div><h2>Thử model đã huấn luyện</h2></div>
+            <div class="section-heading-aside">Chọn checkpoint thật · sinh tiếp câu chuyện TinyStories</div>
+          </div>
+          <div class="playground-grid">
+            <article class="panel playground-input-panel">
+              <div class="playground-card-heading">
+                <div class="model-icon">✦</div>
+                <div><h3>Model playground</h3><p>Inference dùng NTP head; MTP chỉ hỗ trợ lúc training.</p></div>
+                <span id="modelApiStatus" class="model-status"><i></i>Đang kết nối…</span>
+              </div>
+              <label class="field-label playground-label" for="modelSelect">Checkpoint</label>
+              <select id="modelSelect" class="playground-select">
+                <option value="exp03_aux_mtp">Đang tải danh sách model…</option>
+              </select>
+              <div id="selectedModelMeta" class="selected-model-meta">Mỗi lần chọn, backend nạp đúng checkpoint từ thư mục model/.</div>
+              <label class="field-label playground-label" for="promptInput">Prompt</label>
+              <textarea id="promptInput" class="prompt-input" maxlength="5000" placeholder="Once upon a time, there was a little fox..."></textarea>
+              <div class="prompt-examples">
+                <span>Thử nhanh:</span>
+                <button class="prompt-chip" type="button" data-prompt="Once upon a time, a little fox found a shiny key in the forest.">Little fox</button>
+                <button class="prompt-chip" type="button" data-prompt="Mia was afraid of the dark, but one night she heard a tiny voice outside her window.">Mia's story</button>
+              </div>
+              <div class="generation-controls">
+                <label>Token mới<select id="maxTokensSelect"><option>32</option><option selected>64</option><option>96</option><option>128</option></select></label>
+                <label>Nhiệt độ <span id="temperatureValue">0.8</span><input id="temperatureRange" type="range" min="0" max="1.5" value="0.8" step="0.1"></label>
+                <label>Top-K<select id="topKSelect"><option>1</option><option>20</option><option selected>40</option><option>80</option></select></label>
+                <label>Seed<input id="seedInput" class="seed-input" type="number" min="0" max="4294967295" value="42"></label>
+              </div>
+              <div class="playground-actions">
+                <span id="generationHint">Cùng prompt + seed để so sánh công bằng</span>
+                <div class="playground-action-buttons">
+                  <button id="generateButton" class="generate-button" type="button"><span>✦</span> Chạy 1 model</button>
+                  <button id="compareButton" class="compare-button" type="button"><span>⇄</span> So sánh cả 4</button>
+                </div>
+              </div>
+              <div id="generationError" class="generation-error" role="alert" hidden></div>
+            </article>
+
+            <article class="panel generation-output-panel">
+              <div class="output-heading">
+                <div><span class="output-kicker">MODEL OUTPUT</span><h3>Kết quả sinh văn bản</h3></div>
+                <span id="generationBadge" class="output-badge">CHƯA CHẠY</span>
+              </div>
+              <div id="generationPlaceholder" class="generation-placeholder">
+                <div class="placeholder-orbit"><span>✦</span><i></i><b></b></div>
+                <strong>Model của bạn đã sẵn sàng để thử</strong>
+                <p>Chạy một checkpoint riêng hoặc dùng cùng prompt và seed để so sánh cả bốn. Lần đầu sẽ mất thêm thời gian để nạp trọng số.</p>
+              </div>
+              <div id="generationResult" class="generation-result" hidden>
+                <div class="generated-text" id="generatedText"></div>
+                <div id="truncationNote" class="truncation-note" hidden>Prompt dài hơn cửa sổ ngữ cảnh; model chỉ dùng phần token cuối.</div>
+              </div>
+              <div id="comparisonResult" class="comparison-result" hidden>
+                <div id="comparisonSummary" class="comparison-summary"></div>
+                <div id="comparisonCards" class="comparison-cards"></div>
+              </div>
+              <div id="generationMetrics" class="generation-metrics" hidden>
+                <div><span>CHECKPOINT</span><strong id="outputModel">—</strong></div>
+                <div><span>TOKEN SINH</span><strong id="outputTokens">—</strong></div>
+                <div><span>INFERENCE</span><strong id="outputTime">—</strong></div>
+                <div><span>TOK / GIÂY</span><strong id="outputSpeed">—</strong></div>
+                <div><span>CPU CORE ƯỚC TÍNH</span><strong id="outputCpu">—</strong></div>
+                <div><span>TEST PPL (OFFLINE)</span><strong id="outputPpl">—</strong></div>
+                <div><span>GPU PEAK</span><strong id="outputGpu">—</strong></div>
+                <div><span>THIẾT BỊ</span><strong id="outputDevice">—</strong></div>
+              </div>
+              <div class="model-caveat"><span>ⓘ</span><p>Đây là mô hình nhỏ huấn luyện trên TinyStories, không phải chatbot instruction-tuned. Live so sánh dùng cùng prompt, seed và decoding; test PPL là số offline, không phải điểm chấm văn bản vừa sinh. Hãy thử prompt tiếng Anh.</p></div>
+            </article>
+          </div>
+        </section>
+
         <section id="data" class="section-block">
           <div class="section-heading">
-            <div><div class="section-kicker">06 / EXPERIMENT CONTEXT</div><h2>Dữ liệu và cấu hình</h2></div>
+            <div><div class="section-kicker">07 / EXPERIMENT CONTEXT</div><h2>Dữ liệu và cấu hình</h2></div>
             <div class="section-heading-aside">Giữ bối cảnh để so sánh công bằng</div>
           </div>
           <div class="context-grid">

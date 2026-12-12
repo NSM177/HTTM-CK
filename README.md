@@ -64,17 +64,20 @@ pytest
 
 ## Dashboard kết quả tương tác
 
-Mở dashboard từ thư mục gốc repository:
+Cài package project trước nếu chưa cài (`pip install -e .`), sau đó khởi động server local từ thư mục gốc repository:
 
 ```bash
-python -m http.server 8000
+python scripts/serve_dashboard.py --port 8000
 ```
 
-Sau đó truy cập <http://localhost:8000/dashboard/>. Dashboard đọc các run đã lưu trong `results/output_light/`; không cần cài thêm package hoặc kết nối dịch vụ bên ngoài.
+Sau đó truy cập <http://127.0.0.1:8000/dashboard/>. Server chỉ bind vào loopback máy local và phục vụ dashboard cùng API inference; không kết nối dịch vụ bên ngoài.
 
 - Chọn/bỏ chọn experiment, lọc theo phương pháp cân bằng tải hoặc NTP/MTP để cập nhật KPI, biểu đồ và bảng.
 - Đổi metric giữa test loss, perplexity và next-token accuracy.
 - Kéo ngân sách token để xem validation loss tại các mốc đã ghi log; đổi trục để so theo thời gian hoặc số token.
 - Chọn run focus để xem cấu hình và heatmap expert tương ứng.
+- Chọn một checkpoint trong `model/` để chạy riêng, hoặc nhập cùng prompt rồi bấm **So sánh cả 4**. Batch chạy tuần tự trên cùng prompt, seed và decoding settings để giảm áp lực bộ nhớ và giúp đối chiếu nhất quán.
+- So sánh live hiển thị văn bản sinh, số token, thời gian inference, tốc độ token/giây, thời gian nạp checkpoint, CPU time/core ước tính và peak VRAM nếu dùng GPU. Thời gian nạp được tách khỏi thời gian inference; model MTP cũng dùng NTP head khi suy luận.
+- `Test PPL` là kết quả đánh giá offline đã lưu cùng checkpoint, không phải điểm chất lượng của văn bản vừa sinh. Đây là mô hình nhỏ huấn luyện trên TinyStories, không phải chatbot instruction-tuned.
 
-Các tương tác chỉ lọc và trình bày dữ liệu đã có, không thay đổi cấu hình hoặc tự chạy lại training. Muốn tạo kết quả mới, hãy chạy pipeline bằng `scripts/train.py`, đánh giá checkpoint bằng `scripts/evaluate.py`, rồi cập nhật kết quả đã tổng hợp.
+Các tương tác biểu đồ chỉ lọc dữ liệu đã có, không thay đổi cấu hình hoặc tự chạy lại training. Muốn tạo kết quả huấn luyện mới, hãy chạy pipeline bằng `scripts/train.py`, đánh giá checkpoint bằng `scripts/evaluate.py`, rồi cập nhật kết quả đã tổng hợp. Các checkpoint `*.pt` lớn được giữ local và không cần commit vào Git.
