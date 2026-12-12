@@ -19,6 +19,8 @@ pytest
 
 ## Quy trình thí nghiệm
 
+> **Trên Kaggle:** dùng một notebook chung [`notebooks/kaggle_all_in_one.ipynb`](notebooks/kaggle_all_in_one.ipynb). Chỉ cần sửa ô "1. Cấu hình" để bật giai đoạn cần chạy: env check, chuẩn bị dữ liệu, smoke, benchmark, thí nghiệm (tự resume từ output version trước), hoặc tổng hợp. Các bước dưới đây là lệnh tương đương khi chạy tay.
+
 1. **Kiểm tra môi trường Kaggle:** chạy [`notebooks/00_env_check.ipynb`](notebooks/00_env_check.ipynb).
 2. **Chuẩn bị dữ liệu & tokenizer:**
    ```bash

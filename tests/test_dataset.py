@@ -12,7 +12,13 @@ from minidsv3.data.dataset import (
     create_synthetic_bin,
     make_loader,
 )
-from minidsv3.data.prepare_tinystories import deduplicate_stories, split_stories
+import pytest
+
+from minidsv3.data.prepare_tinystories import (
+    deduplicate_stories,
+    load_tinystories_csv,
+    split_stories,
+)
 from minidsv3.data.tokenizer import train_bpe_tokenizer, verify_roundtrip
 
 
@@ -73,3 +79,19 @@ def test_dedup_split_zero_leakage_and_tokenizer_padded_dataset(tmp_path: Path) -
     assert sample["labels"].shape == (32,)
     assert sample["attention_mask"].shape == (32,)
     assert (sample["labels"][sample["attention_mask"] == 0] == -100).all()
+
+
+def test_load_tinystories_csv_detects_column_and_drops_empty(tmp_path: Path) -> None:
+    train_csv = tmp_path / "train.csv"
+    val_csv = tmp_path / "validation.csv"
+    train_csv.write_bytes('label,text\n0,"Once upon a time, a cat."\n1,\n2,"Line one\nline two."\n'.encode("utf-8"))
+    val_csv.write_bytes("label,text\n0,A dog ran.\n".encode("utf-8"))
+
+    train, val, info = load_tinystories_csv(train_csv, val_csv)
+    assert train == ["Once upon a time, a cat.", "Line one\nline two."]
+    assert val == ["A dog ran."]
+    assert info["train"]["text_column"] == "text"
+    assert info["train"]["rows"] == 3 and info["train"]["rows_empty_dropped"] == 1
+
+    with pytest.raises(ValueError):
+        load_tinystories_csv(train_csv, val_csv, text_column="missing")

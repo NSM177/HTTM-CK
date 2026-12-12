@@ -9,6 +9,7 @@ from pathlib import Path
 from minidsv3.data.dataset import pack_stories_to_bin
 from minidsv3.data.prepare_tinystories import (
     deduplicate_stories,
+    load_tinystories_csv,
     load_tinystories_hf,
     save_data_report,
     save_split_ids,
@@ -20,7 +21,11 @@ from minidsv3.data.tokenizer import train_bpe_tokenizer, verify_roundtrip
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Prepare TinyStories dataset for Mini DeepSeek-V3")
-    p.add_argument("--dataset", default="roneneldan/TinyStories")
+    p.add_argument("--dataset", default="roneneldan/TinyStories",
+                   help="HF dataset name (used only when --train-csv/--val-csv are not given)")
+    p.add_argument("--train-csv", default=None, help="Local CSV with training stories (e.g. Kaggle input)")
+    p.add_argument("--val-csv", default=None, help="Local CSV with official validation stories (used as test)")
+    p.add_argument("--text-column", default=None, help="CSV column holding the story text (auto-detect if omitted)")
     p.add_argument("--output-dir", default="data_cache/tinystories")
     p.add_argument("--splits-dir", default="splits")
     p.add_argument("--tokenizer-out", default="artifacts/tokenizer.json")
@@ -37,8 +42,18 @@ def main() -> None:
     out_dir = Path(args.output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    print(f"Loading dataset: {args.dataset}")
-    raw_train, raw_val = load_tinystories_hf(args.dataset)
+    if bool(args.train_csv) != bool(args.val_csv):
+        raise SystemExit("--train-csv and --val-csv must be given together")
+    if args.train_csv:
+        print(f"Loading CSV: train={args.train_csv} | validation={args.val_csv}")
+        raw_train, raw_val, source_info = load_tinystories_csv(
+            args.train_csv, args.val_csv, text_column=args.text_column
+        )
+        print(json.dumps(source_info, indent=2, ensure_ascii=False))
+    else:
+        print(f"Loading dataset: {args.dataset}")
+        raw_train, raw_val = load_tinystories_hf(args.dataset)
+        source_info = {"source": "huggingface", "dataset": args.dataset}
 
     print("Deduplicating official validation (test) split...")
     test_dedup, test_stats = deduplicate_stories(raw_val, min_chars=args.min_chars)
@@ -79,7 +94,8 @@ def main() -> None:
         print(f"Packed {split_name}.bin: {n_tokens:,} tokens | sha256={bin_sha[:12]}...")
 
     meta = {
-        "dataset": args.dataset,
+        "dataset": "csv" if args.train_csv else args.dataset,
+        "source": source_info,
         "seed": args.seed,
         "vocab_size": tokenizer.get_vocab_size(),
         "tokenizer_path": str(args.tokenizer_out),

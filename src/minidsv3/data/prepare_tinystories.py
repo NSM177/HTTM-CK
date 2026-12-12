@@ -119,6 +119,55 @@ def load_tinystories_hf(dataset_name: str = "roneneldan/TinyStories") -> tuple[l
     return train_texts, val_texts
 
 
+TEXT_COLUMN_CANDIDATES: tuple[str, ...] = ("text", "story", "content", "Text", "Story")
+
+
+def detect_text_column(columns: list[str], text_column: str | None = None) -> str:
+    """Pick the story text column: explicit name, else a known name, else error."""
+    if text_column:
+        if text_column not in columns:
+            raise ValueError(f"Column {text_column!r} not found in CSV. Available: {columns}")
+        return text_column
+    for cand in TEXT_COLUMN_CANDIDATES:
+        if cand in columns:
+            return cand
+    raise ValueError(
+        f"Could not detect the story text column among {columns}. Pass --text-column explicitly."
+    )
+
+
+def load_tinystories_csv(
+    train_csv: str | Path,
+    val_csv: str | Path,
+    *,
+    text_column: str | None = None,
+) -> tuple[list[str], list[str], dict[str, Any]]:
+    """Load TinyStories train/validation texts from local CSV files (e.g. a Kaggle Dataset).
+
+    Returns (train_texts, val_texts, info) where info records the column used and row counts.
+    Empty / NaN rows are dropped here and counted in info.
+    """
+    import pandas as pd
+
+    texts: dict[str, list[str]] = {}
+    info: dict[str, Any] = {"source": "csv"}
+    for split, path in (("train", train_csv), ("validation", val_csv)):
+        header = pd.read_csv(path, nrows=0).columns.tolist()
+        col = detect_text_column(header, text_column)
+        series = pd.read_csv(path, usecols=[col], dtype={col: "string"})[col]
+        n_rows = int(len(series))
+        series = series.dropna()
+        texts[split] = series.astype(str).tolist()
+        info[split] = {
+            "path": str(path),
+            "columns": header,
+            "text_column": col,
+            "rows": n_rows,
+            "rows_empty_dropped": n_rows - len(texts[split]),
+        }
+    return texts["train"], texts["validation"], info
+
+
 def summarize_splits(splits: dict[str, list[tuple[str, str]]]) -> dict[str, Any]:
     report: dict[str, Any] = {}
     for name, items in splits.items():
