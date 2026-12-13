@@ -1,362 +1,205 @@
 <!doctype html>
 <html lang="vi">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#111827">
-    <title>Mini DeepSeek-V3 · Experiment Studio</title>
-    <link rel="stylesheet" href="./styles.css">
-    <script src="./app.js" defer></script>
-  </head>
-  <body>
-    <div class="app-layout">
-      <aside class="sidebar">
-        <a class="brand" href="#overview" aria-label="Mini DeepSeek-V3 dashboard">
-          <span class="brand-mark">M</span>
-          <span>
-            <strong>Mini DSV3</strong>
-            <small>Experiment studio</small>
-          </span>
-        </a>
 
-        <div class="sidebar-label">WORKSPACE</div>
-        <nav class="side-nav" aria-label="Điều hướng">
-          <a class="nav-link active" href="#overview"><span class="nav-icon">◫</span>Tổng quan</a>
-          <a class="nav-link" href="#comparison"><span class="nav-icon">⌁</span>So sánh</a>
-          <a class="nav-link" href="#routing"><span class="nav-icon">▦</span>Router & experts</a>
-          <a class="nav-link" href="#playground"><span class="nav-icon">✦</span>Model playground</a>
-          <a class="nav-link" href="#data"><span class="nav-icon">◉</span>Dữ liệu & cấu hình</a>
-        </nav>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b2d5c">
+  <title>Mini DeepSeek-V3 · Trực quan hóa sinh token</title>
+  <link rel="stylesheet" href="./styles.css?v=3">
+  <script src="./app.js?v=3" defer></script>
+</head>
 
-        <div class="sidebar-divider"></div>
-        <div class="sidebar-label">BỘ LỌC THÍ NGHIỆM</div>
-
-        <label class="field-label" for="balancingFilter">Cân bằng tải</label>
-        <select id="balancingFilter" class="select-control">
-          <option value="all">Tất cả phương pháp</option>
-          <option value="aux">Auxiliary loss</option>
-          <option value="loss_free">Loss-free bias</option>
-        </select>
-
-        <label class="field-label" for="mtpFilter">Dự đoán token</label>
-        <select id="mtpFilter" class="select-control">
-          <option value="all">NTP và MTP</option>
-          <option value="ntp">NTP · depth 0</option>
-          <option value="mtp">MTP · depth 2</option>
-        </select>
-
-        <div class="field-label run-selector-label">
-          <span>Run đang so sánh</span>
-          <button id="selectAll" class="text-button" type="button">Tất cả</button>
+<body>
+  <div class="studio-shell">
+    <header class="studio-header">
+      <div class="brand">
+        <span class="brand-mark">D3</span>
+        <div>
+          <strong>Mini DeepSeek-V3</strong>
+          <small>Trực quan hóa quá trình sinh token từ prompt theo từng model</small>
         </div>
-        <div id="runSelectors" class="run-selectors" aria-label="Chọn run"></div>
+      </div>
+      <div class="header-right">
+        <span id="apiStatus" class="status-pill"><i></i>Đang kết nối…</span>
+      </div>
+    </header>
 
-        <div class="sidebar-divider"></div>
-        <label class="field-label" for="metricSelect">Chỉ số chất lượng</label>
-        <select id="metricSelect" class="select-control">
-          <option value="test_loss">Test loss</option>
-          <option value="test_ppl">Test perplexity</option>
-          <option value="test_accuracy">Độ chính xác token kế tiếp</option>
-        </select>
+      <main class="studio-main">
+        <!-- 1. MODEL SELECTOR & PROMPT BAR -->
+        <section class="control-card">
+          <div class="control-section-head">
+            <span class="step-tag">BƯỚC 1</span>
+            <h2>Chọn mô hình (4 checkpoint đã huấn luyện trên TinyStories)</h2>
+          </div>
+          <div id="modelCards" class="model-cards" role="radiogroup" aria-label="Chọn mô hình"></div>
 
-        <div class="field-label budget-label">
-          <span>Ngân sách train</span>
-          <output id="budgetOutput" for="budgetRange">163,84M token</output>
+    <div class="prompt-row">
+      <div class="prompt-col">
+        <div class="control-section-head">
+          <span class="step-tag">BƯỚC 2</span>
+          <label for="promptInput"><strong>Nhập prompt tiếng Anh</strong></label>
+          <div class="prompt-chips">
+            <button class="chip" type="button" data-prompt="Once upon a time, a little fox">Little fox</button>
+            <button class="chip" type="button" data-prompt="Mia was afraid of the dark, but one night">Mia's
+              story</button>
+            <button class="chip" type="button" data-prompt="One sunny morning, Tom and his dog went to">Sunny
+              morning</button>
+          </div>
         </div>
-        <input id="budgetRange" class="range-control" type="range" min="1" max="20" value="20" step="1">
-        <div class="range-hints"><span>8,19M</span><span>163,84M</span></div>
-        <p class="sidebar-help">Kéo để xem validation loss tại các mốc train đã ghi log.</p>
+        <textarea id="promptInput" class="prompt-input" rows="2" maxlength="5000"
+          placeholder="Once upon a time, a little fox...">Once upon a time, a little fox</textarea>
+      </div>
 
-        <div class="sidebar-bottom">
-          <span class="live-dot"></span>
-          <span><strong>Dữ liệu cục bộ</strong><small id="dataStatus">Đang tải kết quả…</small></span>
+      <div class="params-col">
+        <div class="params-grid">
+          <label>
+            <span>Số token mới</span>
+            <select id="maxTokensSelect">
+              <option value="16">16</option>
+              <option value="32">32</option>
+              <option value="64" selected>64</option>
+              <option value="128">128</option>
+              <option value="192">192</option>
+              <option value="256">256</option>
+            </select>
+          </label>
+          <label>
+            <span>Top-K</span>
+            <select id="topKSelect">
+              <option value="1">1 (Greedy)</option>
+              <option value="20">20</option>
+              <option value="40" selected>40</option>
+              <option value="80">80</option>
+            </select>
+          </label>
         </div>
-      </aside>
-
-      <main class="main-content">
-        <header class="topbar">
-          <div class="breadcrumb">Workspace <span>/</span> Results explorer</div>
-          <div class="topbar-right">
-            <span class="source-badge"><span class="live-dot"></span> RUNS ĐÃ HOÀN TẤT</span>
-            <button id="resetControls" class="button button-quiet" type="button">Đặt lại bộ lọc</button>
-          </div>
-        </header>
-
-        <div id="loadError" class="load-error" role="alert" hidden></div>
-
-        <section id="overview" class="hero-section">
-          <div class="hero-copy">
-            <div class="eyebrow"><span class="eyebrow-mark">✳</span> MINI DEEPSEEK-V3 · RESULTS LAB</div>
-            <h1>Bốn thí nghiệm.<br><span>Hai thay đổi.</span> Kết quả rõ ràng.</h1>
-            <p>Khám phá cách cân bằng tải MoE và Multi-Token Prediction ảnh hưởng đến chất lượng, tốc độ và bộ nhớ — dựa trên log thực của dự án.</p>
-            <div class="hero-chips">
-              <span>8 routed experts</span><span>Top-2 routing</span><span>Seed 42</span><span>10.000 steps / run</span>
-            </div>
-          </div>
-          <div class="hero-visual" aria-hidden="true">
-            <div class="orbit orbit-one"></div>
-            <div class="orbit orbit-two"></div>
-            <div class="orbit-core"><span>MoE</span><small>TOP 2</small></div>
-            <span class="orbit-node node-a">E1</span><span class="orbit-node node-b">E3</span>
-            <span class="orbit-node node-c">E6</span><span class="orbit-node node-d">E8</span>
-            <div class="hero-visual-caption">1 token <span>→</span> 2 experts</div>
-          </div>
-        </section>
-
-        <div class="data-truth-note">
-          <span class="note-icon">i</span>
-          <span><strong>Đang khám phá kết quả đã lưu.</strong> Bộ lọc và ngân sách chỉ thay đổi dữ liệu/biểu đồ đang xem; dashboard không chạy lại mô hình và không giả lập kết quả mới.</span>
-          <span id="runCountBadge" class="note-count">— runs</span>
+        <div class="action-buttons">
+          <button id="traceBtn" class="btn btn-primary" type="button">▶ Trực quan hóa sinh token</button>
+          <button id="compareBtn" class="btn btn-secondary" type="button">⇄ So sánh cả 4 model</button>
         </div>
-
-        <section class="kpi-grid" aria-label="Tóm tắt kết quả">
-          <article class="kpi-card kpi-featured">
-            <div class="kpi-heading"><span>KẾT QUẢ TEST TỐT NHẤT</span><span class="kpi-icon purple">✦</span></div>
-            <div id="bestMetricValue" class="kpi-value">—</div>
-            <div id="bestMetricLabel" class="kpi-foot">Chưa có dữ liệu</div>
-          </article>
-          <article class="kpi-card">
-            <div class="kpi-heading"><span>RUN ĐANG CHỌN</span><span class="kpi-icon blue">◫</span></div>
-            <div id="selectedRunsValue" class="kpi-value">—</div>
-            <div class="kpi-foot">trong 4 thí nghiệm đã lưu</div>
-          </article>
-          <article class="kpi-card">
-            <div class="kpi-heading"><span>VALIDATION TẠI NGÂN SÁCH</span><span class="kpi-icon teal">↘</span></div>
-            <div id="budgetMetricValue" class="kpi-value">—</div>
-            <div id="budgetMetricLabel" class="kpi-foot">Chưa có run phù hợp</div>
-          </article>
-          <article class="kpi-card">
-            <div class="kpi-heading"><span>THROUGHPUT TRUNG BÌNH</span><span class="kpi-icon orange">ϟ</span></div>
-            <div id="throughputValue" class="kpi-value">—</div>
-            <div class="kpi-foot">token / giây · theo run đang chọn</div>
-          </article>
-        </section>
-
-        <section id="comparison" class="section-block">
-          <div class="section-heading">
-            <div><div class="section-kicker">01 / MODEL QUALITY</div><h2>Chất lượng trên tập test</h2></div>
-            <div class="section-heading-aside">Metric thay đổi theo lựa chọn bên trái</div>
-          </div>
-          <div class="content-grid quality-grid">
-            <article class="panel chart-panel">
-              <div class="panel-heading">
-                <div><h3 id="qualityChartTitle">So sánh test loss</h3><p id="qualityChartSubtitle">Chênh lệch tương đối so với run tốt nhất</p></div>
-                <span class="panel-tag">LOWER IS BETTER</span>
-              </div>
-              <div id="qualityChart" class="chart-container" role="img" aria-label="Biểu đồ so sánh chất lượng"></div>
-              <div id="qualityLegend" class="chart-legend"></div>
-            </article>
-            <article class="panel insight-panel">
-              <div class="insight-top"><span class="insight-icon">✳</span><span class="panel-tag">INSIGHT TỰ ĐỘNG</span></div>
-              <h3 id="insightTitle">Đang phân tích…</h3>
-              <p id="insightBody">Chọn các thí nghiệm để xem so sánh.</p>
-              <div class="insight-divider"></div>
-              <div class="best-run-row"><span class="best-run-label">RUN ĐANG FOCUS</span><strong id="focusRunName">—</strong></div>
-              <div class="focus-config">
-                <div><span>Balancing</span><strong id="focusBalancing">—</strong></div>
-                <div><span>MTP depth</span><strong id="focusMtp">—</strong></div>
-                <div><span>Test PPL</span><strong id="focusPpl">—</strong></div>
-              </div>
-              <label class="field-label focus-label" for="focusSelect">Đổi run focus</label>
-              <select id="focusSelect" class="select-control"></select>
-            </article>
-          </div>
-        </section>
-
-        <section class="section-block">
-          <div class="section-heading">
-            <div><div class="section-kicker">02 / TRAINING DYNAMICS</div><h2>Đường học thay đổi thế nào?</h2></div>
-            <div class="segmented-control" role="group" aria-label="Trục thời gian">
-              <button id="axisTokens" class="segment active" type="button">Theo token</button>
-              <button id="axisTime" class="segment" type="button">Theo thời gian</button>
-            </div>
-          </div>
-          <article class="panel chart-panel large-chart-panel">
-            <div class="panel-heading">
-              <div><h3>Validation loss trong quá trình train</h3><p id="curveDescription">So sánh các run đang chọn tại ngân sách token hiện tại.</p></div>
-              <span class="panel-tag">LOWER IS BETTER</span>
-            </div>
-            <div id="trainingChart" class="chart-container training-chart" role="img" aria-label="Validation loss theo tiến trình training"></div>
-            <div id="trainingLegend" class="chart-legend"></div>
-          </article>
-        </section>
-
-        <section class="section-block">
-          <div class="section-heading">
-            <div><div class="section-kicker">03 / CONTROLLED COMPARISON</div><h2>Tác động của từng thay đổi</h2></div>
-            <div class="section-heading-aside">So sánh theo cặp · giữ nguyên yếu tố còn lại</div>
-          </div>
-          <div id="effectCards" class="effect-grid"></div>
-        </section>
-
-        <section id="routing" class="section-block">
-          <div class="section-heading">
-            <div><div class="section-kicker">04 / MOE ROUTING</div><h2>Router phân tải ra sao?</h2></div>
-            <div class="section-heading-aside">Tập test · 4 lớp × 8 routed experts</div>
-          </div>
-          <div class="content-grid routing-grid">
-            <article class="panel heatmap-panel">
-              <div class="panel-heading">
-                <div><h3 id="heatmapTitle">Tỷ lệ tải theo lớp/expert</h3><p>Mỗi hàng cộng xấp xỉ 100% · lý tưởng ≈ 12,5% / expert</p></div>
-                <span class="panel-tag">TEST ROUTING</span>
-              </div>
-              <div id="heatmap" class="heatmap-wrap" role="img" aria-label="Heatmap phân bổ tải expert"></div>
-              <div class="heatmap-scale"><span>Ít tải</span><div class="scale-gradient"></div><span>Nhiều tải</span><span id="heatmapRange" class="scale-range">—</span></div>
-            </article>
-            <article class="panel routing-explainer">
-              <div class="panel-tag">CÁCH ĐỌC</div>
-              <h3 id="routingInsightTitle">Chọn một run để khám phá</h3>
-              <p id="routingInsightBody">Mỗi token được gửi đến hai routed experts. Heatmap cho biết tỷ lệ assignment của từng expert ở mỗi lớp.</p>
-              <div class="metric-definition"><span class="definition-symbol">↗</span><span><strong>MaxVio</strong><small>0 = cân bằng hoàn hảo. 0,05 nghĩa là expert đông nhất nhận tải khoảng 1,05× trung bình.</small></span></div>
-              <div class="metric-definition"><span class="definition-symbol mint">◎</span><span><strong>Load-free bias</strong><small>Bias được cập nhật theo tải batch; bias ảnh hưởng chọn expert, không thay trọng số kết hợp.</small></span></div>
-              <div class="routing-stats">
-                <div><span>MaxVio trung bình</span><strong id="routingMaxvio">—</strong></div>
-                <div><span>MaxVio 10% cuối</span><strong id="routingTailMaxvio">—</strong></div>
-              </div>
-            </article>
-          </div>
-        </section>
-
-        <section class="section-block">
-          <div class="section-heading">
-            <div><div class="section-kicker">05 / RUN LEDGER</div><h2>Bảng kết quả chi tiết</h2></div>
-            <div class="section-heading-aside">Số liệu test lấy từ checkpoint tốt nhất</div>
-          </div>
-          <article class="panel table-panel">
-            <div class="table-toolbar">
-              <div><strong>Experiment results</strong><span id="tableCount">0 runs</span></div>
-              <span class="table-source">Nguồn: summary.csv + eval_test.json</span>
-            </div>
-            <div class="table-scroll">
-              <table>
-                <thead><tr>
-                  <th>Experiment</th><th>Balancing</th><th>MTP</th><th>Test loss</th><th>Test PPL</th><th>Tok/s</th><th>Thời gian</th><th>VRAM</th><th>Test MaxVio</th>
-                </tr></thead>
-                <tbody id="resultsTable"></tbody>
-              </table>
-            </div>
-          </article>
-        </section>
-
-        <section id="playground" class="section-block playground-section">
-          <div class="section-heading">
-            <div><div class="section-kicker">06 / LIVE MODEL INFERENCE</div><h2>Thử model đã huấn luyện</h2></div>
-            <div class="section-heading-aside">Chọn checkpoint thật · sinh tiếp câu chuyện TinyStories</div>
-          </div>
-          <div class="playground-grid">
-            <article class="panel playground-input-panel">
-              <div class="playground-card-heading">
-                <div class="model-icon">✦</div>
-                <div><h3>Model playground</h3><p>Inference dùng NTP head; MTP chỉ hỗ trợ lúc training.</p></div>
-                <span id="modelApiStatus" class="model-status"><i></i>Đang kết nối…</span>
-              </div>
-              <label class="field-label playground-label" for="modelSelect">Checkpoint</label>
-              <select id="modelSelect" class="playground-select">
-                <option value="exp03_aux_mtp">Đang tải danh sách model…</option>
-              </select>
-              <div id="selectedModelMeta" class="selected-model-meta">Mỗi lần chọn, backend nạp đúng checkpoint từ thư mục model/.</div>
-              <label class="field-label playground-label" for="promptInput">Prompt</label>
-              <textarea id="promptInput" class="prompt-input" maxlength="5000" placeholder="Once upon a time, there was a little fox..."></textarea>
-              <div class="prompt-examples">
-                <span>Thử nhanh:</span>
-                <button class="prompt-chip" type="button" data-prompt="Once upon a time, a little fox found a shiny key in the forest.">Little fox</button>
-                <button class="prompt-chip" type="button" data-prompt="Mia was afraid of the dark, but one night she heard a tiny voice outside her window.">Mia's story</button>
-              </div>
-              <div class="generation-controls">
-                <label>Token mới<select id="maxTokensSelect"><option>32</option><option selected>64</option><option>96</option><option>128</option></select></label>
-                <label>Nhiệt độ <span id="temperatureValue">0.8</span><input id="temperatureRange" type="range" min="0" max="1.5" value="0.8" step="0.1"></label>
-                <label>Top-K<select id="topKSelect"><option>1</option><option>20</option><option selected>40</option><option>80</option></select></label>
-                <label>Seed<input id="seedInput" class="seed-input" type="number" min="0" max="4294967295" value="42"></label>
-              </div>
-              <div class="playground-actions">
-                <span id="generationHint">Cùng prompt + seed để so sánh công bằng</span>
-                <div class="playground-action-buttons">
-                  <button id="generateButton" class="generate-button" type="button"><span>✦</span> Chạy 1 model</button>
-                  <button id="compareButton" class="compare-button" type="button"><span>⇄</span> So sánh cả 4</button>
-                </div>
-              </div>
-              <div id="generationError" class="generation-error" role="alert" hidden></div>
-            </article>
-
-            <article class="panel generation-output-panel">
-              <div class="output-heading">
-                <div><span class="output-kicker">MODEL OUTPUT</span><h3>Kết quả sinh văn bản</h3></div>
-                <span id="generationBadge" class="output-badge">CHƯA CHẠY</span>
-              </div>
-              <div id="generationPlaceholder" class="generation-placeholder">
-                <div class="placeholder-orbit"><span>✦</span><i></i><b></b></div>
-                <strong>Model của bạn đã sẵn sàng để thử</strong>
-                <p>Chạy một checkpoint riêng hoặc dùng cùng prompt và seed để so sánh cả bốn. Lần đầu sẽ mất thêm thời gian để nạp trọng số.</p>
-              </div>
-              <div id="generationResult" class="generation-result" hidden>
-                <div class="generated-text" id="generatedText"></div>
-                <div id="truncationNote" class="truncation-note" hidden>Prompt dài hơn cửa sổ ngữ cảnh; model chỉ dùng phần token cuối.</div>
-              </div>
-              <div id="comparisonResult" class="comparison-result" hidden>
-                <div id="comparisonSummary" class="comparison-summary"></div>
-                <div id="comparisonCards" class="comparison-cards"></div>
-              </div>
-              <div id="generationMetrics" class="generation-metrics" hidden>
-                <div><span>CHECKPOINT</span><strong id="outputModel">—</strong></div>
-                <div><span>TOKEN SINH</span><strong id="outputTokens">—</strong></div>
-                <div><span>INFERENCE</span><strong id="outputTime">—</strong></div>
-                <div><span>TOK / GIÂY</span><strong id="outputSpeed">—</strong></div>
-                <div><span>CPU CORE ƯỚC TÍNH</span><strong id="outputCpu">—</strong></div>
-                <div><span>TEST PPL (OFFLINE)</span><strong id="outputPpl">—</strong></div>
-                <div><span>GPU PEAK</span><strong id="outputGpu">—</strong></div>
-                <div><span>THIẾT BỊ</span><strong id="outputDevice">—</strong></div>
-              </div>
-              <div class="model-caveat"><span>ⓘ</span><p>Đây là mô hình nhỏ huấn luyện trên TinyStories, không phải chatbot instruction-tuned. Live so sánh dùng cùng prompt, seed và decoding; test PPL là số offline, không phải điểm chấm văn bản vừa sinh. Hãy thử prompt tiếng Anh.</p></div>
-            </article>
-          </div>
-        </section>
-
-        <section id="data" class="section-block">
-          <div class="section-heading">
-            <div><div class="section-kicker">07 / EXPERIMENT CONTEXT</div><h2>Dữ liệu và cấu hình</h2></div>
-            <div class="section-heading-aside">Giữ bối cảnh để so sánh công bằng</div>
-          </div>
-          <div class="context-grid">
-            <article class="panel context-card">
-              <div class="context-icon dataset-icon">▤</div><h3>Tập dữ liệu</h3>
-              <div class="context-primary" id="datasetName">Đang tải…</div>
-              <div class="context-stats">
-                <div><span>Train</span><strong id="trainStories">—</strong></div>
-                <div><span>Validation</span><strong id="valStories">—</strong></div>
-                <div><span>Test</span><strong id="testStories">—</strong></div>
-                <div><span>Train tokens</span><strong id="trainTokens">—</strong></div>
-              </div>
-              <p class="context-footnote">Cùng data hash, tokenizer BPE 8.192 và seed 42 cho cả bốn run.</p>
-            </article>
-            <article class="panel context-card">
-              <div class="context-icon hardware-icon">⌘</div><h3>Môi trường chạy</h3>
-              <div class="context-primary" id="gpuName">Đang tải…</div>
-              <div class="context-stats">
-                <div><span>GPU hiển thị</span><strong id="gpuCount">—</strong></div>
-                <div><span>VRAM / GPU</span><strong id="gpuMemory">—</strong></div>
-                <div><span>RAM</span><strong id="ramValue">—</strong></div>
-                <div><span>PyTorch</span><strong id="torchVersion">—</strong></div>
-              </div>
-              <p class="context-footnote">Training dùng cùng batch 64, seq_len 256 và 10.000 optimizer steps.</p>
-            </article>
-            <article class="panel context-card change-card">
-              <div class="context-icon change-icon">↔</div><h3>Khi đổi lựa chọn, điều gì đổi?</h3>
-              <ul>
-                <li><strong>Run / bộ lọc:</strong> KPI, bảng, đường cong, heatmap và các so sánh theo cặp.</li>
-                <li><strong>Metric:</strong> thứ hạng, biểu đồ chất lượng và phần insight.</li>
-                <li><strong>Ngân sách:</strong> đường validation bị cắt tại mốc đã chọn; xem model học sớm hay muộn.</li>
-                <li><strong>Run focus:</strong> cấu hình và heatmap routing của run đó.</li>
-              </ul>
-              <p class="context-footnote warning-footnote">Không chỉnh hyperparameter để bịa dự đoán. Muốn có kết quả mới, cần chạy training thật bằng scripts/train.py.</p>
-            </article>
-          </div>
-        </section>
-
-        <footer class="page-footer">
-          <span>Mini DeepSeek-V3 · Experiment Studio</span>
-          <span>Local data · Không gửi dữ liệu ra ngoài</span>
-        </footer>
-      </main>
+      </div>
     </div>
-  </body>
+
+    <div id="errorBanner" class="error-banner" role="alert" hidden></div>
+    </section>
+
+    <!-- 2. EMPTY STATE -->
+    <section id="emptyState" class="empty-card">
+      <div class="empty-flow">
+        <span>Prompt</span><i>→</i>
+        <span>BPE Tokens</span><i>→</i>
+        <span>4 lớp DeepSeekMoE (Top-2)</span><i>→</i>
+        <span>Top-5 Xác suất</span><i>→</i>
+        <span>MTP Lookahead</span><i>→</i>
+        <span>Output</span>
+      </div>
+      <h3>Sẵn sàng trực quan hóa quá trình sinh văn bản</h3>
+      <p>Chọn 1 trong 4 model và bấm <strong>Trực quan hóa sinh token</strong> để xem từng bước chọn chuyên gia MoE và
+        lấy mẫu token, hoặc bấm <strong>So sánh cả 4 model</strong> để đối chiếu trực tiếp trên cùng prompt &amp;
+        seed.</p>
+    </section>
+
+    <!-- 3. SINGLE-MODEL STEP-BY-STEP VISUALIZER -->
+    <section id="traceView" class="trace-view" hidden>
+      <!-- Playback & Live Story Preview -->
+      <div class="card playback-card">
+        <div class="playback-bar">
+          <div class="playback-left">
+            <span id="activeModelBadge" class="model-badge">—</span>
+            <span id="traceTiming" class="muted-meta"></span>
+          </div>
+          <div class="playback-controls">
+            <button id="prevStepBtn" class="btn btn-ghost" type="button">◀ Trước</button>
+            <span id="stepCounter" class="step-counter">Bước 1 / 16</span>
+            <button id="nextStepBtn" class="btn btn-ghost" type="button">Sau ▶</button>
+            <button id="playBtn" class="btn btn-accent" type="button">▶ Tự chạy</button>
+          </div>
+        </div>
+
+        <div class="story-preview">
+          <span class="preview-label">VĂN BẢN ĐANG SINH ĐẾN BƯỚC HIỆN TẠI</span>
+          <div id="storyText" class="story-text"></div>
+        </div>
+      </div>
+
+      <!-- Stage 1: Tokenization & Clickable Token Timeline -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <span class="stage-num">1</span>
+            <strong>Chuỗi token (BPE 8,192)</strong>
+            <span class="card-sub">Bấm trực tiếp vào bất kỳ token nào được sinh để xem trạng thái bên trong model tại
+              bước đó</span>
+          </div>
+          <span id="tokenCountBadge" class="pill">—</span>
+        </div>
+        <div id="tokenTimeline" class="token-timeline"></div>
+      </div>
+
+      <!-- Stage 2 & 3: MoE Routing + Top-5 Probability Distribution -->
+      <div class="pipeline-grid">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <span class="stage-num">2</span>
+              <strong>Định tuyến DeepSeekMoE (4 lớp × 8 routed + 1 shared)</strong>
+              <span class="card-sub">Mỗi lớp chọn Top-2 theo (s + b), trọng số g tính từ s (rê chuột vào từng expert
+                để xem chi tiết)</span>
+            </div>
+            <span id="balancingPill" class="pill">—</span>
+          </div>
+          <div id="routingLayers" class="routing-layers"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <span class="stage-num">3</span>
+              <strong>Chọn token kế tiếp (Output Head · Top-5 &amp; CDF)</strong>
+              <span class="card-sub">Từ logit z<sub>i</sub> → xác suất p<sub>i</sub> → khoảng tích lũy CDF
+                [F<sub>k−1</sub>, F<sub>k</sub>) và lấy mẫu u</span>
+            </div>
+            <span id="entropyPill" class="pill">Entropy —</span>
+          </div>
+          <div id="samplingFormula" class="formula-box"></div>
+          <div id="cdfVisual" class="cdf-visual"></div>
+          <div id="candidateList" class="candidate-list"></div>
+          <div id="chosenSummary" class="chosen-summary"></div>
+        </div>
+      </div>
+
+      <!-- Stage 4: MTP Lookahead -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <span class="stage-num">4</span>
+            <strong>Dự đoán đa token tuần tự (Multi-Token Prediction)</strong>
+            <span class="card-sub">So sánh dự đoán nhìn trước Depth 1 (t+2) &amp; Depth 2 (t+3) với token thực tế sinh
+              ở bước sau</span>
+          </div>
+          <span id="mtpPill" class="pill">—</span>
+        </div>
+        <div id="mtpPanel" class="mtp-panel"></div>
+      </div>
+    </section>
+
+    <!-- 4. FOUR-MODEL SIDE-BY-SIDE COMPARISON -->
+    <section id="compareView" class="compare-view" hidden>
+      <div class="card compare-header-card">
+        <div class="compare-header-top">
+          <div>
+            <span class="step-tag">SO SÁNH 4 MODEL</span>
+            <h2>Cùng prompt · Cùng seed · Cùng cấu hình decoding</h2>
+          </div>
+          <span id="compareMeta" class="muted-meta"></span>
+        </div>
+        <div id="comparePromptBox" class="compare-prompt-box"></div>
+      </div>
+      <div id="compareGrid" class="compare-grid"></div>
+    </section>
+    </main>
+  </div>
+</body>
+
 </html>

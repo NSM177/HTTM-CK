@@ -51,7 +51,8 @@ MODEL_SPECS: dict[str, dict[str, str]] = {
 }
 MAX_REQUEST_BYTES = 32_768
 MAX_PROMPT_CHARS = 5_000
-MAX_NEW_TOKENS = 128
+MAX_NEW_TOKENS = 256
+MAX_TRACE_TOKENS = 256
 
 
 class ApiError(Exception):
@@ -201,6 +202,260 @@ class ModelRuntime:
                     seed=seed,
                 ))
         return results
+
+    def trace(
+        self,
+        model_id: str,
+        prompt: str,
+        *,
+        max_new_tokens: int,
+        temperature: float,
+        top_k: int,
+        seed: int,
+    ) -> dict[str, Any]:
+        capped_tokens = min(max_new_tokens, MAX_TRACE_TOKENS) if isinstance(max_new_tokens, int) else max_new_tokens
+        self._validate_generation(model_id, prompt, capped_tokens, temperature, top_k, seed)
+        with self.lock:
+            return self._trace_locked(
+                model_id,
+                prompt,
+                max_new_tokens=capped_tokens,
+                temperature=temperature,
+                top_k=top_k,
+                seed=seed,
+            )
+
+    def _decode_single_token(self, token_id: int) -> str:
+        text = self.tokenizer.decode([token_id], skip_special_tokens=False)
+        return text if text else f"<id:{token_id}>"
+
+    def _trace_locked(
+        self,
+        model_id: str,
+        prompt: str,
+        *,
+        max_new_tokens: int,
+        temperature: float,
+        top_k: int,
+        seed: int,
+    ) -> dict[str, Any]:
+        load_started = time.perf_counter()
+        self._load_model(model_id)
+        load_seconds = time.perf_counter() - load_started
+        assert self.model is not None and self.config is not None
+
+        prompt_ids = self.tokenizer.encode(prompt).ids
+        if not prompt_ids:
+            raise ApiError("Prompt không tạo ra token hợp lệ.", 400)
+
+        context_limit = self.config.model.max_seq_len
+        context_ids = prompt_ids[-context_limit:]
+        truncated = len(context_ids) < len(prompt_ids)
+        prompt_tokens = [
+            {"id": int(tid), "text": self._decode_single_token(int(tid))}
+            for tid in context_ids
+        ]
+
+        generator = torch.Generator(device=self.device)
+        generator.manual_seed(seed)
+
+        routers = self.model.get_routers()
+        captured_layers: list[dict[str, Any]] = []
+        hooks = []
+
+        def _make_router_hook(layer_idx: int, router_mod: Any):
+            def _hook(_mod: Any, _inp: Any, out: Any) -> None:
+                scores_last = out.scores[-1].detach().float().cpu()
+                bias_vec = router_mod.expert_bias.detach().float().cpu()
+                topk_idx = [int(x) for x in out.topk_idx[-1].detach().cpu().tolist()]
+                topk_weight = [round(float(x), 4) for x in out.topk_weight[-1].detach().cpu().tolist()]
+                raw_topk = [int(x) for x in torch.topk(scores_last, k=len(topk_idx)).indices.tolist()]
+                captured_layers.append({
+                    "layer": layer_idx + 1,
+                    "topk_idx": topk_idx,
+                    "topk_weight": topk_weight,
+                    "scores": [round(float(x), 4) for x in scores_last.tolist()],
+                    "bias": [round(float(x), 4) for x in bias_vec.tolist()],
+                    "bias_changed_selection": set(topk_idx) != set(raw_topk),
+                })
+            return _hook
+
+        for idx, router_mod in enumerate(routers):
+            hooks.append(router_mod.register_forward_hook(_make_router_hook(idx, router_mod)))
+
+        h0_box: list[torch.Tensor] = []
+
+        def _h0_hook(_mod: Any, _inp: Any, out: Any) -> None:
+            h0_box.clear()
+            h0_box.append(out[:, -1:, :].detach())
+
+        hooks.append(self.model.final_norm.register_forward_hook(_h0_hook))
+
+        started_at = time.perf_counter()
+        steps: list[dict[str, Any]] = []
+        generated_ids: list[int] = []
+        initial_context_len = len(context_ids)
+
+        try:
+            with torch.inference_mode():
+                for step_idx in range(max_new_tokens):
+                    captured_layers.clear()
+                    h0_box.clear()
+                    input_ids = torch.tensor(
+                        [context_ids[-context_limit:]],
+                        dtype=torch.long,
+                        device=self.device,
+                    )
+                    output = self.model(
+                        input_ids,
+                        seq_len=input_ids.size(1),
+                        return_mtp=False,
+                    )
+                    raw_logits = output.logits[0, -1].float()
+                    raw_probs = torch.softmax(raw_logits, dim=-1)
+                    entropy = float(-(raw_probs * raw_probs.clamp_min(1e-12).log()).sum().item())
+
+                    if temperature == 0 or top_k == 1:
+                        sampling_mode = "greedy"
+                        sampling_probs = raw_probs
+                        sorted_probs, sorted_ids = torch.sort(sampling_probs, descending=True)
+                        next_id = int(sorted_ids[0].item())
+                        chosen_rank = 1
+                        u_draw = None
+                        cdf_low = 0.0
+                        cdf_high = float(sorted_probs[0].item())
+                    else:
+                        sampling_mode = "top_k_sampling"
+                        scaled = raw_logits / temperature
+                        k = min(top_k, scaled.numel())
+                        top_vals, top_indices = torch.topk(scaled, k)
+                        top_probs = torch.softmax(top_vals, dim=-1)
+                        # Exact inverse-CDF sampling using uniform u ~ U(0, 1)
+                        cdf = torch.cumsum(top_probs, dim=-1)
+                        u_draw = float(torch.rand(1, generator=generator, device=self.device).item())
+                        pick_pos = int(torch.searchsorted(cdf, torch.tensor(u_draw, device=self.device)).item())
+                        pick_pos = min(pick_pos, k - 1)
+                        next_id = int(top_indices[pick_pos].item())
+                        chosen_rank = pick_pos + 1
+                        cdf_low = float(cdf[pick_pos - 1].item()) if pick_pos > 0 else 0.0
+                        cdf_high = float(cdf[pick_pos].item())
+
+                        sorted_probs = top_probs
+                        sorted_ids = top_indices
+                        sampling_probs = torch.zeros_like(raw_probs)
+                        sampling_probs.scatter_(0, top_indices, top_probs)
+
+                    cand_k = min(5, sorted_probs.numel())
+                    cum = 0.0
+                    candidates = []
+                    for rank_i in range(cand_k):
+                        tid = int(sorted_ids[rank_i].item())
+                        p_val = float(sorted_probs[rank_i].item())
+                        z_val = float(raw_logits[tid].item())
+                        c_lo = cum
+                        c_hi = min(1.0, cum + p_val)
+                        cum = c_hi
+                        candidates.append({
+                            "rank": rank_i + 1,
+                            "id": tid,
+                            "text": self._decode_single_token(tid),
+                            "logit": round(z_val, 3),
+                            "prob": round(p_val, 4),
+                            "cdf_low": round(c_lo, 4),
+                            "cdf_high": round(c_hi, 4),
+                            "selected": tid == next_id,
+                        })
+                    if not any(c["selected"] for c in candidates):
+                        candidates.append({
+                            "rank": chosen_rank,
+                            "id": next_id,
+                            "text": self._decode_single_token(next_id),
+                            "logit": round(float(raw_logits[next_id].item()), 3),
+                            "prob": round(float(sampling_probs[next_id].item()), 4),
+                            "cdf_low": round(cdf_low, 4),
+                            "cdf_high": round(cdf_high, 4),
+                            "selected": True,
+                        })
+
+                    sampling_info = {
+                        "mode": sampling_mode,
+                        "temperature": temperature,
+                        "top_k": top_k,
+                        "seed": seed,
+                        "u": round(u_draw, 4) if u_draw is not None else None,
+                        "chosen_rank": chosen_rank,
+                        "chosen_logit": round(float(raw_logits[next_id].item()), 3),
+                        "chosen_scaled_logit": (
+                            round(float(raw_logits[next_id].item()) / temperature, 3)
+                            if temperature > 0
+                            else round(float(raw_logits[next_id].item()), 3)
+                        ),
+                        "cdf_low": round(cdf_low, 4),
+                        "cdf_high": round(cdf_high, 4),
+                    }
+
+                    # Optional MTP lookahead (educational visualization for EXP-03 / EXP-04)
+                    mtp_lookahead: list[dict[str, Any]] = []
+                    if self.model.mtp is not None and h0_box:
+                        h_curr = h0_box[0]
+                        curr_tok = torch.tensor([[next_id]], dtype=torch.long, device=self.device)
+                        for depth_idx, mtp_mod in enumerate(self.model.mtp.modules_list, start=1):
+                            tok_emb = self.model.embed(curr_tok)
+                            h_curr, h_normed = mtp_mod(h_curr, tok_emb)
+                            mtp_logits = self.model.lm_head(h_normed)[0, -1].float()
+                            mtp_probs = torch.softmax(mtp_logits, dim=-1)
+                            mp, mi = torch.topk(mtp_probs, k=3)
+                            mtp_lookahead.append({
+                                "depth": depth_idx,
+                                "candidates": [
+                                    {
+                                        "id": int(tid),
+                                        "text": self._decode_single_token(int(tid)),
+                                        "prob": round(float(p), 4),
+                                    }
+                                    for p, tid in zip(mp.tolist(), mi.tolist())
+                                ],
+                            })
+                            curr_tok = torch.tensor([[int(mi[0].item())]], dtype=torch.long, device=self.device)
+
+                    is_eos = self.eos_id is not None and next_id == self.eos_id
+                    steps.append({
+                        "step": step_idx + 1,
+                        "token_id": next_id,
+                        "text": self._decode_single_token(next_id),
+                        "prob": round(float(sampling_probs[next_id].item()), 4),
+                        "entropy": round(entropy, 3),
+                        "is_eos": is_eos,
+                        "candidates": candidates,
+                        "sampling": sampling_info,
+                        "routing": list(captured_layers),
+                        "mtp_lookahead": mtp_lookahead,
+                    })
+                    if is_eos:
+                        break
+                    generated_ids.append(next_id)
+                    context_ids.append(next_id)
+        finally:
+            for h in hooks:
+                h.remove()
+
+        elapsed = max(time.perf_counter() - started_at, 1e-6)
+        decoded_all = self.tokenizer.decode(context_ids, skip_special_tokens=True)
+        decoded_context = self.tokenizer.decode(context_ids[:initial_context_len], skip_special_tokens=True)
+        return {
+            "model_id": model_id,
+            "model_label": MODEL_SPECS[model_id]["label"],
+            "balancing": self.config.moe.balancing,
+            "mtp_depth": self.config.mtp.depth,
+            "prompt": prompt,
+            "prompt_tokens": prompt_tokens,
+            "generated_text": decoded_all[len(decoded_context):],
+            "steps": steps,
+            "elapsed_seconds": elapsed,
+            "load_seconds": load_seconds,
+            "context_truncated": truncated,
+            "device": str(self.device),
+        }
 
     @staticmethod
     def _validate_generation(
@@ -392,7 +647,7 @@ class DashboardHandler(SimpleHTTPRequestHandler):
 
     def do_POST(self) -> None:
         path = urlsplit(self.path).path
-        if path not in ("/api/generate", "/api/compare"):
+        if path not in ("/api/generate", "/api/compare", "/api/trace"):
             self._send_json(404, {"error": "API endpoint không tồn tại."})
             return
 
@@ -430,6 +685,12 @@ class DashboardHandler(SimpleHTTPRequestHandler):
                     "total_seconds": time.perf_counter() - compare_started,
                     "results": results,
                 }
+            elif path == "/api/trace":
+                result = RUNTIME.trace(
+                    request.get("model_id"),
+                    prompt,
+                    **options,
+                )
             else:
                 result = RUNTIME.generate(
                     request.get("model_id"),
