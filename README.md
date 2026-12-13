@@ -35,6 +35,17 @@ pip install -e ".[dev]"
 pytest
 ```
 
+## Dataset
+
+Dữ liệu TinyStories có thể tải từ [TinyStories Narrative Classification trên Kaggle](https://www.kaggle.com/datasets/thedevastator/tinystories-narrative-classification).
+Khi dùng các file CSV đã tải, truyền đường dẫn train và validation cho script chuẩn bị dữ liệu:
+
+```bash
+python scripts/prepare_data.py --train-csv <train.csv> --val-csv <validation.csv>
+```
+
+Script tự nhận diện cột nội dung (`text`, `story`, `content`, `Text` hoặc `Story`); có thể chỉ định cột bằng `--text-column`.
+
 ## Quy trình thí nghiệm
 
 > **Trên Kaggle:** dùng một notebook chung [`notebooks/kaggle_all_in_one.ipynb`](notebooks/kaggle_all_in_one.ipynb). Chỉ cần sửa ô "1. Cấu hình" để bật giai đoạn cần chạy: env check, chuẩn bị dữ liệu, smoke, benchmark, thí nghiệm (tự resume từ output version trước), hoặc tổng hợp. Các bước dưới đây là lệnh tương đương khi chạy tay.
