@@ -1,5 +1,23 @@
 # Mini DeepSeek-V3
 
+## Thông tin học phần
+
+| Hạng mục | Thông tin |
+|---|---|
+| Tên học phần | Các hệ thống thông minh |
+| Lớp học phần | 22Nh10 |
+| Tên đề tài (bài báo) | [DeepSeek-V3 Technical Report](https://arxiv.org/abs/2412.19437) |
+
+## Thành viên nhóm
+
+| Thành viên | MSSV | GitHub |
+|---|---|---|
+| Nguyễn Thị Thúy Hằng | 102220228 | [@THangg06](https://github.com/THangg06) |
+| Nguyễn Sĩ Mirinda | 102220240 | [@NSM177](https://github.com/NSM177) |
+| Lê Trung Phong | 102220245 | [@LeTrungPhong](https://github.com/LeTrungPhong) |
+
+---
+
 Tái hiện hai kỹ thuật cốt lõi của **DeepSeek-V3** (arXiv:2412.19437) trên mô hình Transformer MoE quy mô nhỏ (~19M tham số tổng) huấn luyện trên TinyStories:
 
 1. **Auxiliary-Loss-Free Load Balancing** (§2.1.2 & Wang et al., arXiv:2408.15664): gating sigmoid, chọn Top-K theo `s + b`, trọng số kết hợp tính từ `s` (không cộng `b`), cập nhật buffer bias cấp batch sau mỗi optimizer step, kèm complementary sequence-wise aux loss với `alpha` rất nhỏ.
@@ -16,6 +34,17 @@ pip install -e ".[dev]"
 ```bash
 pytest
 ```
+
+## Dataset
+
+Dữ liệu TinyStories có thể tải từ [TinyStories Narrative Classification trên Kaggle](https://www.kaggle.com/datasets/thedevastator/tinystories-narrative-classification).
+Khi dùng các file CSV đã tải, truyền đường dẫn train và validation cho script chuẩn bị dữ liệu:
+
+```bash
+python scripts/prepare_data.py --train-csv <train.csv> --val-csv <validation.csv>
+```
+
+Script tự nhận diện cột nội dung (`text`, `story`, `content`, `Text` hoặc `Story`); có thể chỉ định cột bằng `--text-column`.
 
 ## Quy trình thí nghiệm
 
